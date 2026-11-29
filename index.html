@@ -500,7 +500,7 @@ const KEY='steady-rise-v1';
 function sample(){const done={},eb=[2,2,0,3,2,3,0,3],ea=[3,3,0,3,4,4,0,4];
   for(let d=1;d<=8;d++){const I=info(d);done[d]=I.rest?{walked:d===3}:{eb:eb[d-1],ea:ea[d-1]}}return {done,example:true}}
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.done)S=sample();
+if(!S||!S.done)S={done:{},example:false};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let pendingEnergy=null;
 const today=()=>{for(let d=1;d<=42;d++)if(!S.done[d])return d;return 43};
