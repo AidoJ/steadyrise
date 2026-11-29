@@ -1,0 +1,16 @@
+{
+  "name": "Steady Rise",
+  "short_name": "Steady Rise",
+  "description": "A gentle 6-week home exercise program for women in their 50s: 5 to 15 minutes a day.",
+  "start_url": "/#today",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F1F6",
+  "theme_color": "#8E2F76",
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
