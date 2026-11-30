@@ -21,7 +21,7 @@ Optional sign-in with an emailed link saves progress to Supabase so it follows t
 
 One-time setup in the Supabase dashboard:
 1. **SQL Editor → New query**: paste `supabase/schema.sql` and run it. It creates `profiles` and `day_logs` with row-level security, so each person can only read and change their own rows.
-2. **Authentication → URL Configuration**: set **Site URL** to the live address (e.g. `https://steadyriser.netlify.app`) and add the same address with `/**` under **Redirect URLs**. Add your own domain there too when you have one.
+2. **Authentication → URL Configuration**: set **Site URL** to the live address (e.g. `https://getboing.netlify.app`) and add the same address with `/**` under **Redirect URLs**. Add your own domain there too when you have one.
 3. **Authentication → Emails (SMTP)**: Supabase's built-in email is for testing and has a low hourly limit. Connect your own email provider before launch.
 
 The project URL and publishable key are in `index.html` (`SB_URL`, `SB_KEY`). The publishable key is safe to ship; never put the secret/service-role key in the app.
