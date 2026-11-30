@@ -1,5 +1,5 @@
 // Offline support: app shell is cached on install; Google Fonts are cached as they load.
-const VERSION = 'steady-rise-v1';
+const VERSION = 'steady-rise-v2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   // Cache each file separately so one missing file can't block installation.
