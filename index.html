@@ -8,11 +8,11 @@
 <meta name="theme-color" content="#161118" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Steady Rise">
+<meta name="apple-mobile-web-app-title" content="GetFit 450">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<title>Steady Rise</title>
+<title>GetFit 450</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
@@ -633,7 +633,7 @@ const star='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6
 /* ---------- Views ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function header(){const st=stats();return `<div class="topbar"><div class="brand">Steady <span>Rise</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
+function header(){const st=stats();return `<div class="topbar"><div class="brand">GetFit <span>450</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
   ${S.example?`<div class="example"><span>Showing example progress (days 1–8).</span><button type="button" id="fresh">Start fresh</button></div>`:''}`}
 function segbar(d){const tl=timeline(d);return `<div class="segbar" aria-hidden="true">${tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div>
   <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>10 s breaks</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}
