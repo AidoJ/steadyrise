@@ -1,6 +1,6 @@
 # GetFit 450
 
-GetFit 450 ("get fit for 50s") is a gentle 6-week home exercise program for women in their 50s. Sessions build from 5 minutes in week 1 to 15 minutes in week 6, with animated exercise demos, a guided timer with music, daily encouragement, energy check-ins, points, badges and gluten-free snack ideas.
+GetFit 450 is a 6-week home workout program for anyone, anytime. Sessions build from 5 minutes of exercise in week 1 to 15 in week 6, using only a chair, a wall and some floor space. It has animated exercise demos, a guided timer with music, daily encouragement, energy check-ins, points, badges and gluten-free snack ideas.
 
 ## How it's built
 - Single static page (`index.html`): no build step, no framework.

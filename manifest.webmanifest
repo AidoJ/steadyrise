@@ -1,7 +1,7 @@
 {
   "name": "GetFit 450",
   "short_name": "GetFit 450",
-  "description": "A gentle 6-week home exercise program for women in their 50s: 5 to 15 minutes a day.",
+  "description": "A 6-week home workout program for anyone, anytime. Starts with 5 minutes of exercise a day and builds to 15. No equipment needed.",
   "start_url": "/#today",
   "scope": "/",
   "display": "standalone",
