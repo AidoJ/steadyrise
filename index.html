@@ -500,9 +500,10 @@ EX.push(
 
 /* ---------- Program ---------- */
 const WEEKS=[
- {n:5},{n:7},{n:9},{n:11},{n:13},{n:15}].map(w=>({...w,r:1,work:60,rest:10,active:w.n}));
-/* Exercise block = n one-minute exercises (5,7,9,11,13,15 min), each followed by a 10 s break.
-   Session = 2 min warm-up + exercise block + breaks + 1 min cool-down (week 1 = 8:50). */
+ {n:5},{n:7},{n:9},{n:11},{n:13},{n:15}].map(w=>({...w,r:1,work:30,rest:10,active:w.n}));
+/* Exercise block = n one-minute exercises (5,7,9,11,13,15 min). Each minute is 30 s + 10 s break + 30 s
+   (one-sided moves: side 1, then side 2), followed by a 10 s break.
+   Session = 2 min warm-up + exercise block + breaks + 1 min cool-down (week 1 = 9:40). */
 /* Body areas. Each pool is [exercise, unlock week]. Harder moves unlock in weeks 3 and 5. */
 const ZONES={
  L:{name:'Legs',pool:[[6,1],[32,1],[13,1],[34,1],[12,1],[7,3],[8,3],[42,3],[9,5]]},
@@ -589,7 +590,10 @@ function info(d){const w=Math.ceil(d/7),dow=(d-1)%7,si=[0,1,null,2,3,4,null][dow
   if(si==null)return {d,w,dow,rest:true};const s=(w-1)*5+si;return {d,w,dow,si,s,rest:false}}
 function timeline(d){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=X.ex,rounds=wk.r,tl=[],WARM=X.warm,COOL=X.cool;
   WARM.forEach((id,i)=>tl.push({id,kind:'warm',dur:30,label:`Warm-up · ${i+1} of 4`}));
-  for(let r=1;r<=rounds;r++)ex.forEach((id,j)=>{tl.push({id,kind:'work',dur:wk.work,label:(rounds>1?`Round ${r} of ${rounds} · `:'')+`Exercise ${j+1} of ${ex.length}`});
+  for(let r=1;r<=rounds;r++)ex.forEach((id,j)=>{const sided=byN(id).sided,lab=`Exercise ${j+1} of ${ex.length}`;
+    tl.push({id,kind:'work',dur:wk.work,half:1,label:lab+(sided?' · Side 1':' · First 30 s')});
+    tl.push({id,kind:'rest',dur:wk.rest,mid:1,label:sided?'10-second break · switch sides':'10-second break'});
+    tl.push({id,kind:'work',dur:wk.work,half:2,label:lab+(sided?' · Side 2':' · Second 30 s')});
     const last=r===rounds&&j===ex.length-1,nxt=last?COOL[0]:(j<ex.length-1?ex[j+1]:ex[0]);tl.push({id:nxt,kind:'rest',dur:wk.rest,label:'10-second break'})});
   COOL.forEach((id,i)=>tl.push({id,kind:'cool',dur:30,label:`Cool-down · ${i+1} of 2`}));return tl}
 const secs=d=>timeline(d).reduce((a,t)=>a+t.dur,0);
@@ -648,13 +652,13 @@ function viewToday(){const d=today();
     <p class="quote">${LINES[d-1]}</p>`;
   if(I.rest)h+=`<div class="card restcard"><h2>Rest and recover</h2><p class="meta">No session today. A relaxed 10-minute walk is a bonus, not a must.</p>
     <div class="walkrow"><button class="big" type="button" id="walked" style="font-size:18px">I walked +5</button><button class="ghostbtn" type="button" id="rested">Just resting</button></div></div>`;
-  else h+=`<div class="card"><div><h2>Today's session</h2><div class="meta">${durTxt(d)} total · ${wk.n} × 1-minute exercises with 10 s breaks</div></div>${segbar(d)}${exlist(d)}
+  else h+=`<div class="card"><div><h2>Today's session</h2><div class="meta">${durTxt(d)} total · ${wk.n} × 1-minute exercises, each split 30 s + 30 s with 10 s breaks</div></div>${segbar(d)}${exlist(d)}
     ${energyPicker()}<button class="big" type="button" data-start="${d}">Start · ${durTxt(d)}</button></div>`;
   const sn=SNACKS[(d-1)%SNACKS.length];
   return h+`<div class="card"><h2 style="font-size:19px">This week</h2>${weekDots(d)}</div>
    <div class="card snack"><div class="eyebrow" style="color:var(--good)">Snack idea · gluten free</div><h2 style="font-size:20px">${sn.n}</h2><p class="meta" style="margin:0">${sn.how}</p><a href="#snacks">See all ${SNACKS.length} snack ideas</a></div>`}
 function viewPlan(){const d=today();let h=header()+`<div class="hello"><div class="eyebrow">Your 6 weeks</div><h1>The plan</h1></div>
-  <p class="note">Five short sessions and two easy days each week. Every week adds 2 minutes of exercise, from 5 one-minute exercises in week 1 to 15 in week 6. Each session also has a 2-minute warm-up, a 10-second break after each exercise, and a 1-minute cool-down. Missed a day? Nothing resets. Just do the next one.</p>`;
+  <p class="note">Five short sessions and two easy days each week. Every week adds 2 minutes of exercise, from 5 one-minute exercises in week 1 to 15 in week 6. Each exercise minute is split into two 30-second halves with a 10-second break in the middle and another after it. Sessions also have a 2-minute warm-up and a 1-minute cool-down. Missed a day? Nothing resets. Just do the next one.</p>`;
   WEEKS.forEach((wk,i)=>{const w=i+1,cur=info(Math.min(d,42)).w===w&&d<=42;
     h+=`<section class="wk${cur?' cur':''}"><div class="wk-h"><h3>Week ${w}</h3><span>${wk.n} × 1-min exercises · ${durTxt(i*7+1)} total</span></div><div class="days">`;
     for(let k=0;k<7;k++){const dd=i*7+k+1,I=info(dd);h+=`<button type="button" class="dbtn${I.rest?' rest':''}${S.done[dd]?' done':''}${dd===d?' now':''}" data-day="${dd}" aria-label="Day ${dd}${I.rest?', easy day':', '+SES[I.s].title}${S.done[dd]?', done':''}"><b>${dd}</b>${I.rest?'Easy':SES[I.s].short}</button>`}
@@ -748,14 +752,13 @@ function startPlayer(d){PL.d=d;PL.tl=timeline(d);PL.i=0;PL.left=PL.tl[0].dur;PL.
   $('#mus').onclick=e=>{MU.on=!MU.on;e.target.textContent='Music '+(MU.on?'on':'off');e.target.setAttribute('aria-pressed',MU.on);try{localStorage.setItem('sr-music',MU.on?'1':'0')}catch(_){}if(MU.on)musicStart();else musicStop()};
   setStep();beep(660,.25);musicStart();PL.last=performance.now();requestAnimationFrame(tick)}
 function setStep(){const s=PL.tl[PL.i],ex=byN(s.id),p=$('#player');p.dataset.kind=s.kind;
-  $('#pl').textContent=s.label;$('#pn').textContent=s.kind==='rest'?'Next: '+ex.name:ex.name;
+  $('#pl').textContent=s.label;$('#pn').textContent=s.kind==='rest'?(s.mid?(ex.sided?'Other side: ':'Again: ')+ex.name:'Next: '+ex.name):ex.name;
   if(PL.fig.ex!==ex)PL.fig.setEx(ex);
-  $('#pq').innerHTML=s.kind==='rest'?`<b>Get ready</b>${esc(ex.steps[0])}`:`<b>Focus</b>${esc(ex.cue)}<br><b style="margin-top:6px">Easier</b>${esc(ex.easy)}`+(ex.sided&&s.kind==='work'?'<br><b style="margin-top:6px">Both sides</b>Switch at the halfway beep.':'')}
+  $('#pq').innerHTML=s.kind==='rest'?(s.mid?`<b>Breathe</b>Shake it out. ${ex.sided?'Switch to the other side':'Same exercise again'} in 10 seconds.`:`<b>Get ready</b>${esc(ex.steps[0])}`):`<b>Focus</b>${esc(ex.cue)}<br><b style="margin-top:6px">Easier</b>${esc(ex.easy)}`+(ex.sided&&s.kind==='work'?`<br><b style="margin-top:6px">Side ${s.half}</b>${s.half===1?'Second side after the break.':'Now the other side.'}`:'')}
 function go(dir){const n=PL.i+dir;if(n<0)return;if(n>=PL.tl.length){finish();return}PL.i=n;PL.left=PL.tl[n].dur;setStep();beep(PL.tl[n].kind==='rest'?520:880,.25)}
 function tick(now){if(!PL.run)return;const dt=Math.min(.5,(now-PL.last)/1000);PL.last=now;
   if(!PL.paused){const b=PL.left;PL.left-=dt;const s=PL.tl[PL.i],c0=Math.ceil(b),c1=Math.ceil(PL.left);
     if(c1<c0&&c1>=1&&c1<=3)beep(740,.09,.12);
-    if(s.kind==='work'&&byN(s.id).sided&&b>s.dur/2&&PL.left<=s.dur/2)beep(990,.2);
     if(PL.left<=0){go(1);if(!PL.run)return}}
   let el=0;for(let k=0;k<PL.i;k++)el+=PL.tl[k].dur;el+=PL.tl[PL.i].dur-PL.left;
   $('#pc').textContent=Math.max(0,Math.ceil(PL.left));$('#ph').style.left=(el/PL.total*100)+'%';
