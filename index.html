@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="A 6-week home workout program for anyone, anytime. Starts with 5 minutes of exercise a day and builds to 15. No equipment needed.">
+<meta name="description" content="Get going. Get Boing. Short, doable home workouts that put the bounce back in your day. Any fitness level, any energy level.">
 <meta name="theme-color" content="#F5F1F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161118" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="GetFit 450">
+<meta name="apple-mobile-web-app-title" content="Get Boing">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<title>GetFit 450</title>
+<title>Get Boing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
@@ -169,6 +169,16 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .mode.m1,.mode.m2{background:var(--gold-soft)}
 .mode.m4,.mode.m5{background:color-mix(in srgb,var(--good) 14%,var(--surface))}
 .insight{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-soft)}
+.intro{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;display:grid;place-items:center;
+  padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+.intro-in{max-width:420px;width:100%;display:grid;gap:20px}
+.intro-in .logo{width:88px;height:88px}
+.dict{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+.dict .word{font-family:var(--f-display);font-weight:800;font-size:44px;line-height:1}
+.dict .ipa{font-family:var(--f-body);font-weight:400;font-size:18px;color:var(--muted);margin-left:6px}
+.dict .pos{font-style:italic;color:var(--muted);margin-top:6px}
+.dict ol{margin:10px 0 0;padding-left:1.3em;display:grid;gap:6px;font-size:18px}
+.intro .tag{margin:0;font-family:var(--f-display);font-weight:800;font-size:28px;color:var(--accent)}
 .pick{font-weight:700;font-size:15px;color:var(--accent);text-align:center}
 .lvl{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
 .jump{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);font-weight:700}
@@ -214,6 +224,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 </nav></div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="player" id="player" hidden></div>
+<div class="intro" id="intro" hidden></div>
 
 <script>
 
@@ -664,7 +675,7 @@ const star='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6
 /* ---------- Views ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function header(){const st=stats();return `<div class="topbar"><div class="brand"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#8E2F76"></rect><path d="M14 72 Q23 57 32 72 Q45 42 57 70 Q65 50 72 39" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="80" cy="30" r="8" fill="#F2B357"></circle></svg>GetFit <span>450</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
+function header(){const st=stats();return `<div class="topbar"><div class="brand"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#8E2F76"></rect><path d="M14 72 Q23 57 32 72 Q45 42 57 70 Q65 50 72 39" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="80" cy="30" r="8" fill="#F2B357"></circle></svg>Get <span>Boing</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
   ${S.example?`<div class="example"><span>Showing example progress (days 1–8).</span><button type="button" id="fresh">Start fresh</button></div>`:''}`}
 function segbar(d,o={}){const tl=timeline(d,o);return `<div class="segbar" aria-hidden="true">${tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div>
   <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>${restFor(o.energy)} s breaks</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}
@@ -713,6 +724,7 @@ function viewToday(){const d=today();
 function viewPlan(){const d=today();let h=header()+`<div class="hello"><div class="eyebrow">Your 6 weeks</div><h1>The plan</h1></div>
   <div class="card lvl"><div><b>Level: ${S.level==='active'?'Already active':'Just starting out'}</b><p class="meta" style="margin:2px 0 0">${S.level==='active'?'Harder moves from week 1.':'Harder moves unlock in weeks 3 and 5.'}</p></div><button class="small" type="button" data-level="${S.level==='active'?'beginner':'active'}">Switch to ${S.level==='active'?'Just starting out':'Already active'}</button></div>
   <div class="jump"><span>Jump to week</span>${WEEKS.map((_,i)=>`<button type="button" class="small" data-goto="${i+1}">${i+1}</button>`).join('')}</div>
+  <p class="note"><a href="#" id="whatboing">What's a boing?</a></p>
   <p class="note">Five short sessions and two easy days each week. Every week adds 2 minutes of exercise, from 5 one-minute exercises in week 1 to 15 in week 6. Each exercise minute is split into two 30-second halves with a 10-second break in the middle and another after it. Sessions also have a 2-minute warm-up and a 1-minute cool-down. Missed a day? Nothing resets. Just do the next one.</p>`;
   WEEKS.forEach((wk,i)=>{const w=i+1,cur=info(Math.min(d,42)).w===w&&d<=42;
     h+=`<section class="wk${cur?' cur':''}" id="wk${w}"><div class="wk-h"><h3>Week ${w}</h3><span>${wk.n} × 1-min exercises · ${durTxt(i*7+1)} total</span></div><div class="days">`;
@@ -739,15 +751,24 @@ function viewProgress(){const st=stats();
 function viewSnacks(){return header()+`<div class="hello"><div class="eyebrow" style="color:var(--good)">Gluten free</div><h1>Snacks for energy</h1></div>
   <p class="note">Quick snacks that pair protein or fibre with something tasty. They're naturally gluten free, but check the label on anything packaged, like rice cakes, hummus or nut butter.</p>
   ${SNACKS.map(x=>`<div class="card snack"><div class="snack-h"><h2 style="font-size:20px">${x.n}</h2><span class="time">${x.t}</span></div><p class="meta" style="margin:0">${x.how}</p><div class="tags">${x.tags.map(t=>`<span>${t}</span>`).join('')}</div></div>`).join('')}`}
+function showIntro(){const o=$('#intro');o.hidden=false;
+  o.innerHTML=`<div class="intro-in" role="dialog" aria-label="Welcome to Get Boing"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#8E2F76"></rect><path d="M14 72 Q23 57 32 72 Q45 42 57 70 Q65 50 72 39" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="80" cy="30" r="8" fill="#F2B357"></circle></svg>
+   <div class="dict"><div class="word">boing <span class="ipa">/boyng/</span></div><div class="pos">noun</div>
+   <ol><li>The sound of something bouncing.</li><li>That feeling when you've got your energy back.</li></ol></div>
+   <p class="tag">Get going. Get Boing.</p>
+   <p class="meta" style="margin:0">A few minutes of easy exercise a day, at your level, matched to your energy. No gym, no gear, no pressure.</p>
+   <button class="big" type="button" id="findboing">Find my boing</button></div>`;
+  $('#findboing').onclick=()=>{S.intro=1;save();o.hidden=true;o.innerHTML=''}}
 function route(){const v=(location.hash||'#today').slice(1),view=['today','plan','progress','snacks'].includes(v)?v:'today';
   FIGS.length=0;$('#app').innerHTML=view==='today'?viewToday():view==='plan'?viewPlan():view==='snacks'?viewSnacks():viewProgress();
   ['today','plan','progress','snacks'].forEach(t=>{const a=$('#t-'+t);if(t===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  bind()}
+  bind();if(!S.intro&&$('#intro').hidden)showIntro()}
 function thumbs(root){root.querySelectorAll('[data-ex]').forEach(el=>new Fig(el,byN(+el.dataset.ex),true))}
 function bind(){thumbs($('#app'));
   $('#fresh')&&($('#fresh').onclick=()=>{S={done:{},example:false,level:S.level};pendingEnergy=null;save();route()});
   document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{setLevel(b.dataset.level);route()});
   document.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{S.cur=(+b.dataset.wk-1)*7+1;save();location.hash='#today'});
+  $('#whatboing')&&($('#whatboing').onclick=e=>{e.preventDefault();showIntro()});
   document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>document.getElementById('wk'+b.dataset.goto).scrollIntoView({behavior:'smooth',block:'start'}));
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{pendingEnergy=+b.dataset.e;if(pendingEnergy>2)shortPick=false;route()});
   document.querySelectorAll('[data-short]').forEach(b=>b.onclick=()=>{shortPick=b.dataset.short==='1';route()});
@@ -832,7 +853,7 @@ function finish(){PL.run=false;musicStop();const before=BADGES.filter(b=>b.test(
   const wasNew=!S.done[PL.d];advance(PL.d);S.done[PL.d]=Object.assign(S.done[PL.d]||{},{eb:PL.before||(S.done[PL.d]&&S.done[PL.d].eb)||null,min:Math.round(PL.total/60)},PL.o.short?{short:true}:{});shortPick=false;
   if(S.example&&wasNew)S.example=S.example;save();pendingEnergy=null;beep(660,.2);setTimeout(()=>beep(990,.35),220);
   const render=()=>{const st=stats(),gained=st.pts-p0,nb=BADGES.filter(b=>b.test(st)&&!before.includes(b.id));
-    $('#player').innerHTML=`<div class="pl"><div class="finish"><div class="eyebrow">Day ${PL.d} complete</div><h2>Nicely done.</h2>
+    $('#player').innerHTML=`<div class="pl"><div class="finish"><div class="eyebrow">Day ${PL.d} complete</div><h2>Boing restored.</h2><p class="meta" style="margin:-6px 0 0">See you tomorrow.</p>
      <div class="plus">+${gained}</div><p class="meta" style="margin:0">points · ${st.pts} total</p>
      ${nb.length?`<div class="newbadges">${nb.map(b=>`<div class="badge">${medal(b.g,true)}${b.name}</div>`).join('')}</div>`:''}
      <div class="energy" style="width:100%"><p>And your energy now?</p><div class="scale" role="group" aria-label="Energy after">${ELABEL.map((l,i)=>`<button type="button" data-a="${i+1}" aria-pressed="${S.done[PL.d].ea===i+1}"><b>${i+1}</b>${l}</button>`).join('')}</div></div>

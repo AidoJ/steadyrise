@@ -1,7 +1,7 @@
 {
-  "name": "GetFit 450",
-  "short_name": "GetFit 450",
-  "description": "A 6-week home workout program for anyone, anytime. Starts with 5 minutes of exercise a day and builds to 15. No equipment needed.",
+  "name": "Get Boing",
+  "short_name": "Get Boing",
+  "description": "Get going. Get Boing. Short, doable home workouts that put the bounce back in your day. Any fitness level, any energy level.",
   "start_url": "/#today",
   "scope": "/",
   "display": "standalone",
