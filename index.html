@@ -165,6 +165,10 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .seek::-moz-range-track{height:26px;background:transparent}
 .seek::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:var(--ink);border:3px solid var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--surface)}
+.mode{border-radius:12px;padding:10px 12px;font-size:15px;background:var(--sunk)}
+.mode.m1,.mode.m2{background:var(--gold-soft)}
+.mode.m4,.mode.m5{background:color-mix(in srgb,var(--good) 14%,var(--surface))}
+.insight{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-soft)}
 .pick{font-weight:700;font-size:15px;color:var(--accent);text-align:center}
 .lvl{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
 .jump{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);font-weight:700}
@@ -603,17 +607,24 @@ const ELABEL=['Flat','Low','OK','Good','Great'];
 const DOWS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function info(d){const w=Math.ceil(d/7),dow=(d-1)%7,si=[0,1,null,2,3,4,null][dow];
   if(si==null)return {d,w,dow,rest:true};const s=(w-1)*5+si;return {d,w,dow,si,s,rest:false}}
-function timeline(d){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=X.ex,rounds=wk.r,tl=[],WARM=X.warm,COOL=X.cool;
+/* Energy-adaptive session. o.energy: today's check-in (1 Flat … 5 Great); o.short: half the exercises. */
+const TIER={};Object.values(ZONES).forEach(Z=>Z.pool.forEach(([id,uw])=>TIER[id]=uw));
+function adaptEx(X,energy){if(energy!==1)return X.ex.slice();const out=[];
+  X.ex.forEach((id,j)=>{if(TIER[id]<3){out.push(id);return}
+    const alt=ZONES[X.zones[j]].pool.find(([a,uw])=>uw===1&&!out.includes(a)&&!X.ex.includes(a));out.push(alt?alt[0]:id)});return out}
+const restFor=e=>e===1?20:e===2?15:10;
+function sessionEx(d,o={}){const X=SES[info(d).s];let ex=adaptEx(X,o.energy);if(o.short)ex=ex.slice(0,Math.ceil(ex.length/2));return ex}
+function timeline(d,o={}){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=sessionEx(d,o),rounds=wk.r,tl=[],WARM=X.warm,COOL=X.cool,br=restFor(o.energy);
   WARM.forEach((id,i)=>tl.push({id,kind:'warm',dur:30,label:`Warm-up · ${i+1} of 4`}));
   for(let r=1;r<=rounds;r++)ex.forEach((id,j)=>{const sided=byN(id).sided,lab=`Exercise ${j+1} of ${ex.length}`;
     tl.push({id,kind:'work',dur:wk.work,half:1,label:lab+(sided?' · Side 1':' · First 30 s')});
-    tl.push({id,kind:'rest',dur:wk.rest,mid:1,label:sided?'10-second break · switch sides':'10-second break'});
+    tl.push({id,kind:'rest',dur:br,mid:1,label:sided?`${br}-second break · switch sides`:`${br}-second break`});
     tl.push({id,kind:'work',dur:wk.work,half:2,label:lab+(sided?' · Side 2':' · Second 30 s')});
-    const last=r===rounds&&j===ex.length-1,nxt=last?COOL[0]:(j<ex.length-1?ex[j+1]:ex[0]);tl.push({id:nxt,kind:'rest',dur:wk.rest,label:'10-second break'})});
+    const last=r===rounds&&j===ex.length-1,nxt=last?COOL[0]:(j<ex.length-1?ex[j+1]:ex[0]);tl.push({id:nxt,kind:'rest',dur:br,label:`${br}-second break`})});
   COOL.forEach((id,i)=>tl.push({id,kind:'cool',dur:30,label:`Cool-down · ${i+1} of 2`}));return tl}
-const secs=d=>timeline(d).reduce((a,t)=>a+t.dur,0);
+const secs=(d,o)=>timeline(d,o).reduce((a,t)=>a+t.dur,0);
 const mins=d=>Math.round(secs(d)/60);
-const durTxt=d=>{const t=secs(d),m=Math.floor(t/60),r=t%60;return r?`${m} min ${r} s`:`${m} min`};
+const durTxt=(d,o)=>{const t=secs(d,o),m=Math.floor(t/60),r=t%60;return r?`${m} min ${r} s`:`${m} min`};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 /* ---------- State ---------- */
@@ -624,14 +635,15 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.done)S={done:{},example:false};
 if(S.level==='active')SES=buildSES('active');
 const setLevel=l=>{S.level=l;SES=buildSES(l);save()};
-const tipKey=()=>S.level==='active'?'hard':'easy',tipName=()=>S.level==='active'?'Harder':'Easier';
+const tipKey=e=>e&&e<=2?'easy':e>=4?'hard':(S.level==='active'?'hard':'easy'),tipName=e=>tipKey(e)==='hard'?'Harder':'Easier';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-let pendingEnergy=null;
+let pendingEnergy=null,shortPick=false;
+const curOpts=()=>({energy:pendingEnergy,short:!!(shortPick&&pendingEnergy&&pendingEnergy<=2)});
 const today=()=>{if(S.cur>=1&&S.cur<=43)return S.cur;for(let d=1;d<=42;d++)if(!S.done[d])return d;return 43};
 const advance=d=>{if(d===today())S.cur=d+1};
 function stats(){let pts=0,sessions=0,checks=0,walks=0,minutes=0;const per=[0,0,0,0,0,0];
   for(const k in S.done){const d=+k,v=S.done[k],I=info(d);
-    if(I.rest){if(v.walked){pts+=5;walks++}}else{pts+=10;sessions++;minutes+=mins(d);per[I.w-1]++;
+    if(I.rest){if(v.walked){pts+=5;walks++}}else{pts+=10;sessions++;minutes+=v.min||mins(d);per[I.w-1]++;
       if(v.eb){pts+=2;checks++}if(v.ea){pts+=2;checks++}}}
   const fullWeeks=per.filter(n=>n===5).length;pts+=fullWeeks*25;
   return {pts,sessions,checks,walks,minutes,fullWeeks,per}}
@@ -654,15 +666,32 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function header(){const st=stats();return `<div class="topbar"><div class="brand"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#8E2F76"></rect><path d="M14 72 Q23 57 32 72 Q45 42 57 70 Q65 50 72 39" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="80" cy="30" r="8" fill="#F2B357"></circle></svg>GetFit <span>450</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
   ${S.example?`<div class="example"><span>Showing example progress (days 1–8).</span><button type="button" id="fresh">Start fresh</button></div>`:''}`}
-function segbar(d){const tl=timeline(d);return `<div class="segbar" aria-hidden="true">${tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div>
-  <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>10 s breaks</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}
-function exlist(d){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=X.ex,r=wk.r;
-  return `<ul class="exlist" data-thumbs>${ex.map((id,j)=>`<li><div class="thumb" data-ex="${id}"></div><div><b>${byN(id).name}</b><small>${ZONES[X.zones[j]].name} · ${tipName()}: ${esc(byN(id)[tipKey()].replace(/\.$/,'').toLowerCase())}</small></div><span class="x">1 min</span></li>`).join('')}</ul>`}
+function segbar(d,o={}){const tl=timeline(d,o);return `<div class="segbar" aria-hidden="true">${tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div>
+  <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>${restFor(o.energy)} s breaks</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}
+function exlist(d,o={}){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=sessionEx(d,o),r=wk.r;
+  return `<ul class="exlist" data-thumbs>${ex.map((id,j)=>`<li><div class="thumb" data-ex="${id}"></div><div><b>${byN(id).name}</b><small>${ZONES[X.zones[j]].name} · ${tipName(o.energy)}: ${esc(byN(id)[tipKey(o.energy)].replace(/\.$/,'').toLowerCase())}</small></div><span class="x">1 min</span></li>`).join('')}</ul>`}
 function weekDots(d){const w=info(Math.min(d,42)).w;let h='<div class="week" aria-label="This week">';
   for(let i=0;i<7;i++){const dd=(w-1)*7+i+1,I=info(dd),cls=['dot',I.rest?'rest':'',S.done[dd]?'done':'',dd===d?'now':''].join(' ');
     h+=`<div class="wd"><div class="${cls}">${S.done[dd]?'✓':I.rest?'':'·'}</div>${DOWS[i]}</div>`}return h+'</div>'}
+function modeNote(d,e){if(!e)return '<p class="note">Tap how you feel and today\'s session adjusts to match.</p>';
+  const full=durTxt(d,{energy:e}),half=durTxt(d,{energy:e,short:true}),n=sessionEx(d,{energy:e}).length;
+  const shortBtn=e<=2?`<div class="walkrow"><button type="button" class="${shortPick?'ghostbtn':'big'}" data-short="0" style="font-size:16px">Full · ${full}</button><button type="button" class="${shortPick?'big':'ghostbtn'}" data-short="1" style="font-size:16px">Short · ${half}</button></div><p class="note" style="margin:0">The short version does ${Math.ceil(n/2)} of the ${n} exercises and still counts as done.</p>`:'';
+  const msg=e===1?'<b>Gentle version today.</b> 20-second breaks, and harder moves are swapped for easier ones.':e===2?'<b>Easier version today.</b> 15-second breaks and easier tips on every move.':e>=4?'<b>Feeling good.</b> Harder tips are on. Use them if it feels right.':'<b>Standard session.</b> Go at your own pace.';
+  return `<div class="mode m${e}">${msg}</div>${shortBtn}`}
 function energyPicker(){return `<div class="energy"><p>How's your energy right now?</p><div class="scale" role="group" aria-label="Energy before">
   ${ELABEL.map((l,i)=>`<button type="button" data-e="${i+1}" aria-pressed="${pendingEnergy===i+1}"><b>${i+1}</b>${l}</button>`).join('')}</div></div>`}
+/* Looks at recent check-ins and suggests repeating a week, levelling up, or resting. */
+function insight(){const recs=[];for(let d=42;d>=1&&recs.length<5;d--){const v=S.done[d];if(v&&!info(d).rest&&v.eb)recs.push({d,eb:v.eb,ea:v.ea})}
+  const D=S.dismiss||{},card=(key,title,body,btns)=>D[key]?'':`<div class="card insight"><h2 style="font-size:20px">${title}</h2><p class="meta" style="margin:0">${body}</p><div class="walkrow">${btns}</div></div>`;
+  if(recs.length>=3&&recs.slice(0,3).every(r=>r.eb===1)){const k='flat'+recs[0].d;
+    return card(k,'Three flat days in a row','That happens. A rest day or the short gentle session are both good choices today. If you\'ve felt this tired for a few weeks, have a chat with your GP. Tiredness can have causes that are simple to check.',`<button class="big" type="button" data-ins="ok" data-key="${k}" style="font-size:17px">Got it</button>`)}
+  if(recs.length>=3){const low=recs.filter(r=>r.eb<=2).length,worse=recs.filter(r=>r.ea&&r.ea<r.eb).length;
+    if(low>=3||worse>=3){const w=info(recs[0].d).w,k='low'+w;
+      return card(k,'Energy has been low lately',worse>=3?'You\'ve been finishing sessions more tired than you started. Repeating week '+w+' gives your body time to catch up. That\'s smart training, not a step back.':'Most of your recent check-ins have been Flat or Low. Repeating week '+w+' gives your body time to catch up. That\'s smart training, not a step back.',
+        `<button class="big" type="button" data-ins="repeat" data-week="${w}" data-key="${k}" style="font-size:17px">Repeat week ${w}</button><button class="ghostbtn" type="button" data-ins="ok" data-key="${k}">Keep going</button>`)}}
+  if(S.level!=='active'&&recs.length>=4&&recs.filter(r=>r.eb>=4).length>=4){const k='high';
+    return card(k,'You\'re flying','Most of your recent check-ins are Good or Great. Want the harder moves sooner?',`<button class="big" type="button" data-ins="active" data-key="${k}" style="font-size:17px">Switch to Already active</button><button class="ghostbtn" type="button" data-ins="ok" data-key="${k}">Not yet</button>`)}
+  return ''}
 function viewToday(){const d=today();
   if(d>42)return header()+`<div class="hello"><div class="eyebrow">Program complete</div><h1>Six weeks. Done.</h1></div><p class="quote">${LINES[41]}</p>
     <div class="card"><h2>Keep it going</h2><p class="meta">Repeat week 6 two or three times a week, or start again from day 1 with the harder options.</p><button class="big" type="button" data-start="40">Repeat a week 6 session</button></div>`;
@@ -671,10 +700,13 @@ function viewToday(){const d=today();
     <p class="quote">${LINES[d-1]}</p>`;
   if(I.rest)h+=`<div class="card restcard"><h2>Rest and recover</h2><p class="meta">No session today. A relaxed 10-minute walk is a bonus, not a must.</p>
     <div class="walkrow"><button class="big" type="button" id="walked" style="font-size:18px">I walked +5</button><button class="ghostbtn" type="button" id="rested">Just resting</button></div></div>`;
+  h+=insight();
   if(!S.level)h+=`<div class="card"><div><h2>Pick your starting level</h2><p class="meta" style="margin:4px 0 0">You can change it any time on the Plan tab.</p></div>
     <div class="walkrow"><button class="big" type="button" data-level="beginner" style="font-size:18px">Just starting out</button><button class="ghostbtn" type="button" data-level="active">Already active</button></div></div>`;
-  if(!I.rest)h+=`<div class="card"><div><h2>Today's session</h2><div class="meta">${durTxt(d)} total · ${wk.n} × 1-minute exercises, each split 30 s + 30 s with 10 s breaks</div></div>${segbar(d)}${exlist(d)}
-    ${energyPicker()}<button class="big" type="button" data-start="${d}">Start · ${durTxt(d)}</button><a class="pick" href="#plan">Choose a different day or week</a></div>`;
+  if(!I.rest){const o=curOpts(),e=o.energy,n=sessionEx(d,o).length;
+    h+=`<div class="card"><h2>Today's session</h2>${energyPicker()}${modeNote(d,e)}
+    <div><div class="meta">${durTxt(d,o)} total · ${n} × 1-minute exercises, each split 30 s + 30 s with ${restFor(e)} s breaks</div></div>${segbar(d,o)}${exlist(d,o)}
+    <button class="big" type="button" data-start="${d}">Start · ${durTxt(d,o)}</button><a class="pick" href="#plan">Choose a different day or week</a></div>`}
   const sn=SNACKS[(d-1)%SNACKS.length];
   return h+`<div class="card"><h2 style="font-size:19px">This week</h2>${weekDots(d)}</div>
    <div class="card snack"><div class="eyebrow" style="color:var(--good)">Snack idea · gluten free</div><h2 style="font-size:20px">${sn.n}</h2><p class="meta" style="margin:0">${sn.how}</p><a href="#snacks">See all ${SNACKS.length} snack ideas</a></div>`}
@@ -717,7 +749,10 @@ function bind(){thumbs($('#app'));
   document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{setLevel(b.dataset.level);route()});
   document.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{S.cur=(+b.dataset.wk-1)*7+1;save();location.hash='#today'});
   document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>document.getElementById('wk'+b.dataset.goto).scrollIntoView({behavior:'smooth',block:'start'}));
-  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{pendingEnergy=+b.dataset.e;document.querySelectorAll('[data-e]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{pendingEnergy=+b.dataset.e;if(pendingEnergy>2)shortPick=false;route()});
+  document.querySelectorAll('[data-short]').forEach(b=>b.onclick=()=>{shortPick=b.dataset.short==='1';route()});
+  document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{const k=b.dataset.key;S.dismiss=S.dismiss||{};S.dismiss[k]=1;
+    if(b.dataset.ins==='repeat')S.cur=(+b.dataset.week-1)*7+1;if(b.dataset.ins==='active')setLevel('active');save();route()});
   document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>startPlayer(+b.dataset.start));
   $('#walked')&&($('#walked').onclick=()=>{const d=today();S.done[d]={walked:true};advance(d);save();route()});
   $('#rested')&&($('#rested').onclick=()=>{const d=today();S.done[d]={walked:false};advance(d);save();route()});
@@ -762,7 +797,7 @@ function musicStop(){if(MU.timer){clearInterval(MU.timer);MU.timer=null}if(MU.ma
 const PL={tl:[],i:0,left:0,paused:false,last:0,run:false,d:1,fig:null,sound:true,ac:null,lock:null,before:null};
 function beep(f=880,d=.12,v=.18){if(!PL.sound||!PL.ac)return;try{const o=PL.ac.createOscillator(),g=PL.ac.createGain();o.frequency.value=f;
   g.gain.setValueAtTime(v,PL.ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,PL.ac.currentTime+d);o.connect(g).connect(PL.ac.destination);o.start();o.stop(PL.ac.currentTime+d)}catch(e){}}
-function startPlayer(d){PL.d=d;PL.tl=timeline(d);PL.i=0;PL.left=PL.tl[0].dur;PL.paused=false;PL.run=true;PL.before=pendingEnergy;PL.total=PL.tl.reduce((a,t)=>a+t.dur,0);
+function startPlayer(d){const o=curOpts();PL.o=o;PL.d=d;PL.tl=timeline(d,o);PL.i=0;PL.left=PL.tl[0].dur;PL.paused=false;PL.run=true;PL.before=pendingEnergy;PL.total=PL.tl.reduce((a,t)=>a+t.dur,0);
   try{PL.ac=PL.ac||new (window.AudioContext||window.webkitAudioContext)();PL.ac.resume&&PL.ac.resume()}catch(e){}
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>PL.lock=l).catch(()=>{})}catch(e){}
   const p=$('#player');p.hidden=false;document.body.style.overflow='hidden';const I=info(d);
@@ -783,7 +818,7 @@ function startPlayer(d){PL.d=d;PL.tl=timeline(d);PL.i=0;PL.left=PL.tl[0].dur;PL.
 function setStep(){const s=PL.tl[PL.i],ex=byN(s.id),p=$('#player');p.dataset.kind=s.kind;
   $('#pl').textContent=s.label;$('#pn').textContent=s.kind==='rest'?(s.mid?(ex.sided?'Other side: ':'Again: ')+ex.name:'Next: '+ex.name):ex.name;
   if(PL.fig.ex!==ex)PL.fig.setEx(ex);
-  $('#pq').innerHTML=s.kind==='rest'?(s.mid?`<b>Breathe</b>Shake it out. ${ex.sided?'Switch to the other side':'Same exercise again'} in 10 seconds.`:`<b>Get ready</b>${esc(ex.steps[0])}`):`<b>Focus</b>${esc(ex.cue)}<br><b style="margin-top:6px">${tipName()}</b>${esc(ex[tipKey()])}`+(ex.sided&&s.kind==='work'?`<br><b style="margin-top:6px">Side ${s.half}</b>${s.half===1?'Second side after the break.':'Now the other side.'}`:'')}
+  $('#pq').innerHTML=s.kind==='rest'?(s.mid?`<b>Breathe</b>Shake it out. ${ex.sided?'Switch to the other side':'Same exercise again'} in ${s.dur} seconds.`:`<b>Get ready</b>${esc(ex.steps[0])}`):`<b>Focus</b>${esc(ex.cue)}<br><b style="margin-top:6px">${tipName(PL.o.energy)}</b>${esc(ex[tipKey(PL.o.energy)])}`+(ex.sided&&s.kind==='work'?`<br><b style="margin-top:6px">Side ${s.half}</b>${s.half===1?'Second side after the break.':'Now the other side.'}`:'')}
 function seekTo(t){let a=0;for(let k=0;k<PL.tl.length;k++){const d=PL.tl[k].dur;if(t<a+d||k===PL.tl.length-1){const ch=k!==PL.i;PL.i=k;PL.left=Math.max(.5,a+d-t);if(ch)setStep();return}a+=d}}
 function go(dir){const n=PL.i+dir;if(n<0)return;if(n>=PL.tl.length){finish();return}PL.i=n;PL.left=PL.tl[n].dur;setStep();beep(PL.tl[n].kind==='rest'?520:880,.25)}
 function tick(now){if(!PL.run)return;const dt=Math.min(.5,(now-PL.last)/1000);PL.last=now;
@@ -794,7 +829,7 @@ function tick(now){if(!PL.run)return;const dt=Math.min(.5,(now-PL.last)/1000);PL
   $('#pc').textContent=Math.max(0,Math.ceil(PL.left));if(!PL.drag)$('#seek').value=Math.floor(el);
   $('#pe').textContent=fmt(el)+' done';$('#pr').textContent=fmt(PL.total-el)+' left';requestAnimationFrame(tick)}
 function finish(){PL.run=false;musicStop();const before=BADGES.filter(b=>b.test(stats())).map(b=>b.id),p0=stats().pts;
-  const wasNew=!S.done[PL.d];advance(PL.d);S.done[PL.d]=Object.assign(S.done[PL.d]||{},{eb:PL.before||(S.done[PL.d]&&S.done[PL.d].eb)||null});
+  const wasNew=!S.done[PL.d];advance(PL.d);S.done[PL.d]=Object.assign(S.done[PL.d]||{},{eb:PL.before||(S.done[PL.d]&&S.done[PL.d].eb)||null,min:Math.round(PL.total/60)},PL.o.short?{short:true}:{});shortPick=false;
   if(S.example&&wasNew)S.example=S.example;save();pendingEnergy=null;beep(660,.2);setTimeout(()=>beep(990,.35),220);
   const render=()=>{const st=stats(),gained=st.pts-p0,nb=BADGES.filter(b=>b.test(st)&&!before.includes(b.id));
     $('#player').innerHTML=`<div class="pl"><div class="finish"><div class="eyebrow">Day ${PL.d} complete</div><h2>Nicely done.</h2>
