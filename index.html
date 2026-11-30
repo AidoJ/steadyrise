@@ -500,9 +500,9 @@ EX.push(
 
 /* ---------- Program ---------- */
 const WEEKS=[
- {n:4,r:1,work:30},{n:4,r:2,work:30},{n:6,r:2,work:30},
- {n:6,r:2,work:40},{n:6,r:2,work:50},{n:8,r:2,work:45}].map(w=>({...w,rest:10,active:w.n*w.r*w.work/60}));
-/* active = minutes of actual exercise (2,4,6,8,10,12); 10 s breathers between exercises come on top. */
+ {n:5},{n:7},{n:9},{n:11},{n:13},{n:15}].map(w=>({...w,r:1,work:60,rest:10,active:w.n}));
+/* Exercise block = n one-minute exercises (5,7,9,11,13,15 min), each followed by a 10 s break.
+   Session = 2 min warm-up + exercise block + breaks + 1 min cool-down (week 1 = 8:50). */
 /* Body areas. Each pool is [exercise, unlock week]. Harder moves unlock in weeks 3 and 5. */
 const ZONES={
  L:{name:'Legs',pool:[[6,1],[32,1],[13,1],[34,1],[12,1],[7,3],[8,3],[42,3],[9,5]]},
@@ -526,42 +526,42 @@ const SES=(()=>{const used={},use=id=>used[id]=(used[id]||0)+1,u=id=>used[id]||0
     list[s]={d,s,ex,zones,warm,cool,title:areas.length>=4?'Full body':areas.join(' + '),areas,short:ZONES[zones[0]].name.split(' ')[0]}});
   return list})();
 const LINES=[
- "Two minutes of exercise. That's the whole ask today. Showing up is the win.",
+ "Five minutes of exercise. That's the whole ask today. Showing up is the win.",
  "Day two is where a lot of people stop. You're here.",
  "Rest is part of the plan. A short walk counts if you feel like one.",
  "Small and regular beats big and occasional.",
  "Notice how you feel after, not just before.",
  "Your first week is nearly done. Keep it easy.",
  "Week one done. That's a habit starting.",
- "Four minutes of exercise today. Double last week, and you're ready for it.",
+ "Seven minutes of exercise today. Two more than last week, and you're ready for it.",
  "Low energy days still count. Use the easier options and finish.",
  "Easy day. A walk, some fresh air, or just rest.",
  "Some days feel heavy. Start anyway. The first minute is the hardest.",
  "Breathe out on the effort. It makes everything feel steadier.",
  "Two weeks in. Think back to day one.",
  "Rest day. Put your feet up without guilt.",
- "Six minutes of exercise now. Same you, a bit more in the tank.",
+ "Nine minutes of exercise now. Same you, a bit more in the tank.",
  "Go at your own pace. Nobody's watching but you.",
  "Easy day. Ring a friend and walk together if you can.",
  "Halfway is just around the corner.",
  "If something twinges, take the easier option. That's smart, not soft.",
  "Look at your energy scores this week next to week one.",
  "Halfway. Three weeks of turning up. The hard part is behind you.",
- "Eight minutes of exercise. You built up to this one step at a time.",
+ "Eleven minutes of exercise. You built up to this one step at a time.",
  "Strength is something you can keep building at any age.",
  "Rest and recover. You've earned the easy day.",
  "Stand tall, shoulders soft, and go.",
  "On a flat day, promise yourself just the warm-up. You'll usually keep going.",
  "Every session you finish is one in the bank.",
  "Four weeks done. Be proud of that.",
- "Ten minutes of exercise. You're doing things you couldn't on day one.",
+ "Thirteen minutes of exercise. You're doing things you couldn't on day one.",
  "Steady breathing, steady pace.",
  "Easy day. Stretch, walk, or simply rest.",
  "You're not starting from scratch anymore. You're building on five weeks.",
  "Feeling good? Try the harder option on one exercise today.",
  "Check in with how you're sleeping and feeling this week.",
  "Five weeks. One to go.",
- "Twelve minutes of exercise. This was the goal, and today you meet it.",
+ "Fifteen minutes of exercise. This was the goal, and today you meet it.",
  "Look back at your energy chart. That line is your work.",
  "Easy day. Save something for the finish.",
  "Three sessions left. Enjoy them.",
@@ -590,7 +590,7 @@ function info(d){const w=Math.ceil(d/7),dow=(d-1)%7,si=[0,1,null,2,3,4,null][dow
 function timeline(d){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=X.ex,rounds=wk.r,tl=[],WARM=X.warm,COOL=X.cool;
   WARM.forEach((id,i)=>tl.push({id,kind:'warm',dur:30,label:`Warm-up · ${i+1} of 4`}));
   for(let r=1;r<=rounds;r++)ex.forEach((id,j)=>{tl.push({id,kind:'work',dur:wk.work,label:(rounds>1?`Round ${r} of ${rounds} · `:'')+`Exercise ${j+1} of ${ex.length}`});
-    const last=r===rounds&&j===ex.length-1;if(!last){const nxt=j<ex.length-1?ex[j+1]:ex[0];tl.push({id:nxt,kind:'rest',dur:wk.rest,label:'Quick breather'})}});
+    const last=r===rounds&&j===ex.length-1,nxt=last?COOL[0]:(j<ex.length-1?ex[j+1]:ex[0]);tl.push({id:nxt,kind:'rest',dur:wk.rest,label:'10-second break'})});
   COOL.forEach((id,i)=>tl.push({id,kind:'cool',dur:30,label:`Cool-down · ${i+1} of 2`}));return tl}
 const secs=d=>timeline(d).reduce((a,t)=>a+t.dur,0);
 const mins=d=>Math.round(secs(d)/60);
@@ -632,9 +632,9 @@ const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[
 function header(){const st=stats();return `<div class="topbar"><div class="brand">Steady <span>Rise</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
   ${S.example?`<div class="example"><span>Showing example progress (days 1–8).</span><button type="button" id="fresh">Start fresh</button></div>`:''}`}
 function segbar(d){const tl=timeline(d);return `<div class="segbar" aria-hidden="true">${tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div>
-  <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>10 s breathers</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}
+  <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>10 s breaks</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}
 function exlist(d){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=X.ex,r=wk.r;
-  return `<ul class="exlist" data-thumbs>${ex.map((id,j)=>`<li><div class="thumb" data-ex="${id}"></div><div><b>${byN(id).name}</b><small>${ZONES[X.zones[j]].name} · Easier: ${esc(byN(id).easy.replace(/\.$/,'').toLowerCase())}</small></div><span class="x">${r>1?r+' × ':''}${wk.work}s</span></li>`).join('')}</ul>`}
+  return `<ul class="exlist" data-thumbs>${ex.map((id,j)=>`<li><div class="thumb" data-ex="${id}"></div><div><b>${byN(id).name}</b><small>${ZONES[X.zones[j]].name} · Easier: ${esc(byN(id).easy.replace(/\.$/,'').toLowerCase())}</small></div><span class="x">1 min</span></li>`).join('')}</ul>`}
 function weekDots(d){const w=info(Math.min(d,42)).w;let h='<div class="week" aria-label="This week">';
   for(let i=0;i<7;i++){const dd=(w-1)*7+i+1,I=info(dd),cls=['dot',I.rest?'rest':'',S.done[dd]?'done':'',dd===d?'now':''].join(' ');
     h+=`<div class="wd"><div class="${cls}">${S.done[dd]?'✓':I.rest?'':'·'}</div>${DOWS[i]}</div>`}return h+'</div>'}
@@ -648,15 +648,15 @@ function viewToday(){const d=today();
     <p class="quote">${LINES[d-1]}</p>`;
   if(I.rest)h+=`<div class="card restcard"><h2>Rest and recover</h2><p class="meta">No session today. A relaxed 10-minute walk is a bonus, not a must.</p>
     <div class="walkrow"><button class="big" type="button" id="walked" style="font-size:18px">I walked +5</button><button class="ghostbtn" type="button" id="rested">Just resting</button></div></div>`;
-  else h+=`<div class="card"><div><h2>Today's session</h2><div class="meta">${durTxt(d)} · ${wk.active} min of exercise · ${wk.work} s each, 10 s breathers</div></div>${segbar(d)}${exlist(d)}
+  else h+=`<div class="card"><div><h2>Today's session</h2><div class="meta">${durTxt(d)} total · ${wk.n} × 1-minute exercises with 10 s breaks</div></div>${segbar(d)}${exlist(d)}
     ${energyPicker()}<button class="big" type="button" data-start="${d}">Start · ${durTxt(d)}</button></div>`;
   const sn=SNACKS[(d-1)%SNACKS.length];
   return h+`<div class="card"><h2 style="font-size:19px">This week</h2>${weekDots(d)}</div>
    <div class="card snack"><div class="eyebrow" style="color:var(--good)">Snack idea · gluten free</div><h2 style="font-size:20px">${sn.n}</h2><p class="meta" style="margin:0">${sn.how}</p><a href="#snacks">See all ${SNACKS.length} snack ideas</a></div>`}
 function viewPlan(){const d=today();let h=header()+`<div class="hello"><div class="eyebrow">Your 6 weeks</div><h1>The plan</h1></div>
-  <p class="note">Five short sessions and two easy days each week. Every week adds 2 minutes of exercise, from 2 minutes in week 1 to 12 in week 6, plus a 2-minute warm-up, a 1-minute cool-down and 10-second breathers between moves. Missed a day? Nothing resets. Just do the next one.</p>`;
+  <p class="note">Five short sessions and two easy days each week. Every week adds 2 minutes of exercise, from 5 one-minute exercises in week 1 to 15 in week 6. Each session also has a 2-minute warm-up, a 10-second break after each exercise, and a 1-minute cool-down. Missed a day? Nothing resets. Just do the next one.</p>`;
   WEEKS.forEach((wk,i)=>{const w=i+1,cur=info(Math.min(d,42)).w===w&&d<=42;
-    h+=`<section class="wk${cur?' cur':''}"><div class="wk-h"><h3>Week ${w}</h3><span>${wk.active} min exercise · ${wk.n} moves × ${wk.r} · ${wk.work} s each</span></div><div class="days">`;
+    h+=`<section class="wk${cur?' cur':''}"><div class="wk-h"><h3>Week ${w}</h3><span>${wk.n} × 1-min exercises · ${durTxt(i*7+1)} total</span></div><div class="days">`;
     for(let k=0;k<7;k++){const dd=i*7+k+1,I=info(dd);h+=`<button type="button" class="dbtn${I.rest?' rest':''}${S.done[dd]?' done':''}${dd===d?' now':''}" data-day="${dd}" aria-label="Day ${dd}${I.rest?', easy day':', '+SES[I.s].title}${S.done[dd]?', done':''}"><b>${dd}</b>${I.rest?'Easy':SES[I.s].short}</button>`}
     h+='</div></section>'});
   return h+`<p class="note">Each session works several body areas: legs, arms &amp; chest, core, back &amp; glutes, and balance. The label shows which area it starts with. Exercises rotate so you rarely repeat one, and harder moves unlock in weeks 3 and 5.</p>`}
