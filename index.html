@@ -179,6 +179,10 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .dict .pos{font-style:italic;color:var(--muted);margin-top:6px}
 .dict ol{margin:10px 0 0;padding-left:1.3em;display:grid;gap:6px;font-size:18px}
 .intro .tag{margin:0;font-family:var(--f-display);font-weight:800;font-size:28px;color:var(--accent)}
+.field{font:inherit;font-size:17px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);width:100%}
+.field:focus{outline:3px solid var(--accent);outline-offset:1px}
+.acct{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.nudge{gap:10px}
 .pick{font-weight:700;font-size:15px;color:var(--accent);text-align:center}
 .lvl{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
 .jump{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);font-weight:700}
@@ -226,6 +230,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 <div class="player" id="player" hidden></div>
 <div class="intro" id="intro" hidden></div>
 
+<script src="/vendor/supabase-2.118.0.js"></script>
 <script>
 
 /* ---------- Figure engine ---------- */
@@ -647,7 +652,50 @@ if(!S||!S.done)S={done:{},example:false};
 if(S.level==='active')SES=buildSES('active');
 const setLevel=l=>{S.level=l;SES=buildSES(l);save()};
 const tipKey=e=>e&&e<=2?'easy':e>=4?'hard':(S.level==='active'?'hard':'easy'),tipName=e=>tipKey(e)==='hard'?'Harder':'Easier';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{saveLocal();schedulePush()};
+
+/* ---------- Accounts and sync (Supabase) ----------
+   The publishable key is meant to be public; row-level security in supabase/schema.sql
+   limits every person to their own rows. Without a connection the app works on-device only. */
+const SB_URL='https://dzxgotyughnzqxobtafy.supabase.co',SB_KEY='sb_publishable_PV0wQiJW-Yp7xTDvu6Fx9A_aI2rY4Io';
+let sb=null,user=null,syncState='',pushT=null;
+try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'getboing-auth'}})}catch(e){sb=null}
+const toRow=(d,v)=>({user_id:user.id,day:+d,energy_before:v.eb||null,energy_after:v.ea||null,walked:typeof v.walked==='boolean'?v.walked:null,short_version:v.short?true:null,minutes:v.min||null,updated_at:new Date().toISOString()});
+const fromRow=r=>{const v={};if(r.energy_before)v.eb=r.energy_before;if(r.energy_after)v.ea=r.energy_after;if(r.walked!==null)v.walked=r.walked;if(r.short_version)v.short=true;if(r.minutes)v.min=r.minutes;return v};
+function schedulePush(){if(!sb||!user)return;clearTimeout(pushT);pushT=setTimeout(push,1200)}
+async function push(){if(!sb||!user)return;syncState='saving';refreshAccount();
+  try{let r=await sb.from('profiles').upsert({id:user.id,level:S.level||null,intro_seen:!!S.intro,current_day:S.cur||null,dismissed:S.dismiss||{},updated_at:new Date().toISOString()});if(r.error)throw r.error;
+    const days=Object.keys(S.done);
+    if(days.length){r=await sb.from('day_logs').upsert(days.map(d=>toRow(d,S.done[d])));if(r.error)throw r.error;
+      r=await sb.from('day_logs').delete().eq('user_id',user.id).not('day','in',`(${days.join(',')})`)}
+    else r=await sb.from('day_logs').delete().eq('user_id',user.id);
+    if(r.error)throw r.error;syncState='saved'}catch(e){syncState='error';console.warn('Sync failed',e)}
+  refreshAccount()}
+async function pull(){if(!sb||!user)return;syncState='saving';refreshAccount();
+  try{const [p,l]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),sb.from('day_logs').select('*').eq('user_id',user.id)]);
+    if(p.error)throw p.error;if(l.error)throw l.error;
+    (l.data||[]).forEach(r=>{const rv=fromRow(r),lv=S.done[r.day];S.done[r.day]=lv?Object.assign({},rv,lv):rv});
+    const pr=p.data;if(pr){if(!S.level&&pr.level)S.level=pr.level;if(pr.intro_seen)S.intro=1;
+      if(pr.current_day&&(!S.cur||pr.current_day>S.cur))S.cur=pr.current_day;S.dismiss=Object.assign({},pr.dismissed||{},S.dismiss||{})}
+    if(S.level)SES=buildSES(S.level);saveLocal();await push()}catch(e){syncState='error';console.warn('Load failed',e)}
+  route()}
+function refreshAccount(){const el=document.getElementById('syncstate');if(el)el.textContent=syncText()}
+const syncText=()=>syncState==='saving'?'Saving…':syncState==='error'?'Couldn\'t reach the server. Your progress is safe on this device and will save when you\'re back online.':'Progress saved to your account.';
+if(sb)sb.auth.onAuthStateChange((ev,sess)=>{const was=user&&user.id;user=sess?sess.user:null;
+  if(user&&user.id!==was)setTimeout(pull,0);else if(!user&&was)setTimeout(route,0)});
+addEventListener('online',()=>schedulePush());
+function accountCard(){if(!sb)return `<div class="card"><h2 style="font-size:19px">Your account</h2><p class="meta" style="margin:0">Accounts can't load right now. Your progress is saved on this device.</p></div>`;
+  if(user)return `<div class="card acct"><div style="min-width:0"><b>Signed in</b><p class="meta" style="margin:2px 0 0;overflow-wrap:anywhere">${esc(user.email||'')}</p><p class="meta" style="margin:2px 0 0" id="syncstate" role="status">${syncText()}</p></div><button class="small" type="button" id="signout">Sign out</button></div>`;
+  return `<form class="card" id="signin" novalidate><h2 style="font-size:20px">Save your progress</h2>
+    <p class="meta" style="margin:0">Create a free account so your progress is safe and follows you to any phone, tablet or computer. No password: we email you a sign-in link.</p>
+    <label for="em" style="font-weight:700">Email</label><input id="em" class="field" type="email" required autocomplete="email" placeholder="you@example.com">
+    <button class="big" type="submit">Email me a sign-in link</button><p class="meta" id="sinmsg" role="status" style="margin:0"></p></form>`}
+function bindAccount(){const f=$('#signin');if(f)f.onsubmit=async e=>{e.preventDefault();const em=$('#em').value.trim(),m=$('#sinmsg');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent='Enter a full email address, like you@example.com.';return}
+    m.textContent='Sending…';const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+'/'}});
+    m.textContent=error?'That didn\'t send: '+error.message+' Try again in a minute.':'Check your email for a sign-in link from Get Boing. Open it on this device.'};
+  const so=$('#signout');if(so)so.onclick=async()=>{await sb.auth.signOut();user=null;route()}}
 let pendingEnergy=null,shortPick=false;
 const curOpts=()=>({energy:pendingEnergy,short:!!(shortPick&&pendingEnergy&&pendingEnergy<=2)});
 const today=()=>{if(S.cur>=1&&S.cur<=43)return S.cur;for(let d=1;d<=42;d++)if(!S.done[d])return d;return 43};
@@ -712,6 +760,7 @@ function viewToday(){const d=today();
   if(I.rest)h+=`<div class="card restcard"><h2>Rest and recover</h2><p class="meta">No session today. A relaxed 10-minute walk is a bonus, not a must.</p>
     <div class="walkrow"><button class="big" type="button" id="walked" style="font-size:18px">I walked +5</button><button class="ghostbtn" type="button" id="rested">Just resting</button></div></div>`;
   h+=insight();
+  if(sb&&!user&&stats().sessions>=1&&!(S.dismiss||{}).acct)h+=`<div class="card nudge"><p class="meta" style="margin:0"><b style="color:var(--ink)">Keep your progress safe.</b> Save it to a free account so it's not lost if you change phones.</p><div class="walkrow"><a class="big" href="#progress" style="font-size:16px;text-align:center;text-decoration:none">Save my progress</a><button class="ghostbtn" type="button" data-ins="ok" data-key="acct">Later</button></div></div>`;
   if(!S.level)h+=`<div class="card"><div><h2>Pick your starting level</h2><p class="meta" style="margin:4px 0 0">You can change it any time on the Plan tab.</p></div>
     <div class="walkrow"><button class="big" type="button" data-level="beginner" style="font-size:18px">Just starting out</button><button class="ghostbtn" type="button" data-level="active">Already active</button></div></div>`;
   if(!I.rest){const o=curOpts(),e=o.energy,n=sessionEx(d,o).length;
@@ -742,7 +791,7 @@ function chart(){const pts=[];for(let d=1;d<=42;d++){const v=S.done[d];if(v&&!in
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Energy before and after each session">${g}${line('eb','var(--fig-far)')}${line('ea','var(--accent)')}${ticks}</svg>
    <div class="legend"><span><i style="background:var(--fig-far)"></i>Before</span><span><i style="background:var(--accent)"></i>After</span><span>Scale 1 flat – 5 great · by day</span></div>`}
 function viewProgress(){const st=stats();
-  return header()+`<div class="hello"><div class="eyebrow">Progress</div><h1>${st.sessions} of 30 sessions</h1></div>
+  return header()+`<div class="hello"><div class="eyebrow">Progress</div><h1>${st.sessions} of 30 sessions</h1></div>${accountCard()}
    <div class="tiles"><div class="tile"><b>${st.pts}</b><span>points</span></div><div class="tile"><b>${st.minutes}</b><span>minutes moved</span></div><div class="tile"><b>${st.fullWeeks}</b><span>full weeks</span></div></div>
    <div class="card chart"><h2 style="font-size:19px">Energy, before and after</h2>${chart()}</div>
    <div class="card"><h2 style="font-size:19px">Badges</h2><div class="badges">${BADGES.map(b=>{const on=b.test(st);return `<div class="badge${on?'':' locked'}">${medal(b.g,on)}${b.name}</div>`}).join('')}</div></div>
@@ -762,7 +811,7 @@ function showIntro(){const o=$('#intro');o.hidden=false;
 function route(){const v=(location.hash||'#today').slice(1),view=['today','plan','progress','snacks'].includes(v)?v:'today';
   FIGS.length=0;$('#app').innerHTML=view==='today'?viewToday():view==='plan'?viewPlan():view==='snacks'?viewSnacks():viewProgress();
   ['today','plan','progress','snacks'].forEach(t=>{const a=$('#t-'+t);if(t===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  bind();if(!S.intro&&$('#intro').hidden)showIntro()}
+  bind();bindAccount();if(!S.intro&&$('#intro').hidden)showIntro()}
 function thumbs(root){root.querySelectorAll('[data-ex]').forEach(el=>new Fig(el,byN(+el.dataset.ex),true))}
 function bind(){thumbs($('#app'));
   $('#fresh')&&($('#fresh').onclick=()=>{S={done:{},example:false,level:S.level};pendingEnergy=null;save();route()});

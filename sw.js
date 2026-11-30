@@ -1,6 +1,6 @@
 // Offline support: app shell is cached on install; Google Fonts are cached as they load.
-const VERSION = 'getboing-v9';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/logo.svg'];
+const VERSION = 'getboing-v10';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/logo.svg', '/vendor/supabase-2.118.0.js'];
 self.addEventListener('install', e => {
   // Cache each file separately so one missing file can't block installation.
   e.waitUntil(caches.open(VERSION).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
