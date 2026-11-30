@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="GetFit 450">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>GetFit 450</title>
@@ -48,6 +49,9 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .brand{font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:-.01em}
 .brand span{color:var(--accent)}
+.brand{display:flex;align-items:center;gap:8px}
+.brand .logo{width:30px;height:30px;flex:none}
+.brand span{margin-left:-2px}
 .pts{display:inline-flex;align-items:center;gap:6px;background:var(--gold-soft);color:var(--ink);border-radius:999px;padding:5px 12px 5px 8px;font-weight:700;font-variant-numeric:tabular-nums}
 .pts svg{width:18px;height:18px}
 .example{background:var(--sunk);border:1px dashed var(--prop);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -633,7 +637,7 @@ const star='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6
 /* ---------- Views ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function header(){const st=stats();return `<div class="topbar"><div class="brand">GetFit <span>450</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
+function header(){const st=stats();return `<div class="topbar"><div class="brand"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#8E2F76"></rect><path d="M14 72 Q23 57 32 72 Q45 42 57 70 Q65 50 72 39" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="80" cy="30" r="8" fill="#F2B357"></circle></svg>GetFit <span>450</span></div><div class="pts" aria-label="${st.pts} points">${star}${st.pts}</div></div>
   ${S.example?`<div class="example"><span>Showing example progress (days 1–8).</span><button type="button" id="fresh">Start fresh</button></div>`:''}`}
 function segbar(d){const tl=timeline(d);return `<div class="segbar" aria-hidden="true">${tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div>
   <div class="segkey"><span><i class="s-warm"></i>Warm-up 2 min</span><span><i class="s-work"></i>Exercise ${WEEKS[info(d).w-1].active} min</span><span><i class="s-rest"></i>10 s breaks</span><span><i class="s-cool"></i>Cool-down 1 min</span></div>`}

@@ -1,6 +1,6 @@
 // Offline support: app shell is cached on install; Google Fonts are cached as they load.
-const VERSION = 'getfit450-v5';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const VERSION = 'getfit450-v6';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/logo.svg'];
 self.addEventListener('install', e => {
   // Cache each file separately so one missing file can't block installation.
   e.waitUntil(caches.open(VERSION).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
