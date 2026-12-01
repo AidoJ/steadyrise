@@ -183,6 +183,19 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .field:focus{outline:3px solid var(--accent);outline-offset:1px}
 .acct{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .nudge{gap:10px}
+.tour{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;align-items:end;justify-items:center;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(92px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.tour-card{width:min(440px,100%);background:var(--surface);border-radius:20px;padding:18px;display:grid;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.tour-card h2{font-size:24px;font-weight:800}
+.tour-top{display:flex;justify-content:space-between;align-items:center}
+.tour-x{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);display:grid;place-items:center;padding:0}
+.tour-x svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+.tour-card .walkrow{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.tour-dots{display:flex;gap:6px}
+.tour-dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.tour-dots i.on{background:var(--accent);width:20px;border-radius:4px}
+body.touring .tabs{z-index:35}
+.tabs a.hl{color:var(--accent-ink);background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
 .pick{font-weight:700;font-size:15px;color:var(--accent);text-align:center}
 .lvl{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
 .jump{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);font-weight:700}
@@ -229,6 +242,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 <div class="sheet" id="sheet" hidden></div>
 <div class="player" id="player" hidden></div>
 <div class="intro" id="intro" hidden></div>
+<div class="tour" id="tour" hidden></div>
 
 <script src="/vendor/supabase-2.118.0.js"></script>
 <script>
@@ -773,7 +787,7 @@ function viewToday(){const d=today();
 function viewPlan(){const d=today();let h=header()+`<div class="hello"><div class="eyebrow">Your 6 weeks</div><h1>The plan</h1></div>
   <div class="card lvl"><div><b>Level: ${S.level==='active'?'Already active':'Just starting out'}</b><p class="meta" style="margin:2px 0 0">${S.level==='active'?'Harder moves from week 1.':'Harder moves unlock in weeks 3 and 5.'}</p></div><button class="small" type="button" data-level="${S.level==='active'?'beginner':'active'}">Switch to ${S.level==='active'?'Just starting out':'Already active'}</button></div>
   <div class="jump"><span>Jump to week</span>${WEEKS.map((_,i)=>`<button type="button" class="small" data-goto="${i+1}">${i+1}</button>`).join('')}</div>
-  <p class="note"><a href="#" id="whatboing">What's a boing?</a></p>
+  <p class="note"><a href="#" id="whatboing">What's a boing?</a> · <a href="#" id="howto">How the app works</a></p>
   <p class="note">Five short sessions and two easy days each week. Every week adds 2 minutes of exercise, from 5 one-minute exercises in week 1 to 15 in week 6. Each exercise minute is split into two 30-second halves with a 10-second break in the middle and another after it. Sessions also have a 2-minute warm-up and a 1-minute cool-down. Missed a day? Nothing resets. Just do the next one.</p>`;
   WEEKS.forEach((wk,i)=>{const w=i+1,cur=info(Math.min(d,42)).w===w&&d<=42;
     h+=`<section class="wk${cur?' cur':''}" id="wk${w}"><div class="wk-h"><h3>Week ${w}</h3><span>${wk.n} × 1-min exercises · ${durTxt(i*7+1)} total</span></div><div class="days">`;
@@ -807,17 +821,38 @@ function showIntro(){const o=$('#intro');o.hidden=false;
    <p class="tag">Get going. Get Boing.</p>
    <p class="meta" style="margin:0">A few minutes of easy exercise a day, at your level, matched to your energy. No gym, no gear, no pressure.</p>
    <button class="big" type="button" id="findboing">Find my boing</button></div>`;
-  $('#findboing').onclick=()=>{S.intro=1;save();o.hidden=true;o.innerHTML=''}}
+  $('#findboing').onclick=()=>{S.intro=1;save();o.hidden=true;o.innerHTML='';if(!tourSeen())showTour()}}
+/* Quick how-to-navigate guide: shown once after the intro, reopen from Plan. Stored in dismiss so it syncs. */
+const TOUR=[
+ {tab:'today',t:'Today',b:'Your session for the day. Tap how you feel first and the session adjusts to match, then hit Start.'},
+ {tab:null,t:'During a session',b:'Pause, Back and Skip sit under the timer. Drag the slider along the bar to jump anywhere in the session.'},
+ {tab:'plan',t:'Plan',b:'All 6 weeks. Tap any day to preview it, do it, or make it your current day. Switch your level at the top.'},
+ {tab:'progress',t:'Progress',b:'Points, badges and your energy chart. Save your progress to a free account here so it follows you to any device.'},
+ {tab:'snacks',t:'Snacks',b:'Quick gluten-free snack ideas for a bit of extra energy.'}];
+const tourSeen=()=>!!(S.dismiss&&S.dismiss.tour);
+let tourI=0;
+function showTour(i=0){tourI=i;const o=$('#tour'),st=TOUR[i],last=i===TOUR.length-1;o.hidden=false;document.body.classList.add('touring');
+  document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('hl',!!st.tab&&a.id==='t-'+st.tab));
+  o.innerHTML=`<div class="tour-card" role="dialog" aria-label="How to use Get Boing">
+   <div class="tour-top"><span class="eyebrow">${i+1} of ${TOUR.length}</span><button type="button" class="tour-x" id="tourx" aria-label="Close guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+   <h2>${st.t}</h2><p class="meta" style="margin:0">${st.b}</p>
+   <div class="tour-dots" aria-hidden="true">${TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
+   <div class="walkrow">${i?'<button type="button" class="ghostbtn" id="tourb">Back</button>':'<button type="button" class="ghostbtn" id="tours">Skip</button>'}<button type="button" class="big" id="tourn" style="font-size:18px">${last?"Let's go":'Next'}</button></div></div>`;
+  $('#tourx').onclick=closeTour;$('#tourn').onclick=()=>last?closeTour():showTour(i+1);
+  const bk=$('#tourb');if(bk)bk.onclick=()=>showTour(i-1);const sk=$('#tours');if(sk)sk.onclick=closeTour;$('#tourn').focus()}
+function closeTour(){S.dismiss=S.dismiss||{};S.dismiss.tour=1;save();const o=$('#tour');o.hidden=true;o.innerHTML='';document.body.classList.remove('touring');
+  document.querySelectorAll('.tabs a').forEach(a=>a.classList.remove('hl'))}
 function route(){const v=(location.hash||'#today').slice(1),view=['today','plan','progress','snacks'].includes(v)?v:'today';
   FIGS.length=0;$('#app').innerHTML=view==='today'?viewToday():view==='plan'?viewPlan():view==='snacks'?viewSnacks():viewProgress();
   ['today','plan','progress','snacks'].forEach(t=>{const a=$('#t-'+t);if(t===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  bind();bindAccount();if(!S.intro&&$('#intro').hidden)showIntro()}
+  bind();bindAccount();if(!S.intro&&$('#intro').hidden)showIntro();else if(S.intro&&!tourSeen()&&$('#tour').hidden)showTour()}
 function thumbs(root){root.querySelectorAll('[data-ex]').forEach(el=>new Fig(el,byN(+el.dataset.ex),true))}
 function bind(){thumbs($('#app'));
   $('#fresh')&&($('#fresh').onclick=()=>{S={done:{},example:false,level:S.level};pendingEnergy=null;save();route()});
   document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{setLevel(b.dataset.level);route()});
   document.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{S.cur=(+b.dataset.wk-1)*7+1;save();location.hash='#today'});
   $('#whatboing')&&($('#whatboing').onclick=e=>{e.preventDefault();showIntro()});
+  $('#howto')&&($('#howto').onclick=e=>{e.preventDefault();showTour(0)});
   document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>document.getElementById('wk'+b.dataset.goto).scrollIntoView({behavior:'smooth',block:'start'}));
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{pendingEnergy=+b.dataset.e;if(pendingEnergy>2)shortPick=false;route()});
   document.querySelectorAll('[data-short]').forEach(b=>b.onclick=()=>{shortPick=b.dataset.short==='1';route()});
@@ -912,7 +947,7 @@ function finish(){PL.run=false;musicStop();const before=BADGES.filter(b=>b.test(
 function closePlayer(){PL.run=false;musicStop();const i=FIGS.indexOf(PL.fig);if(i>-1)FIGS.splice(i,1);PL.fig=null;
   try{PL.lock&&PL.lock.release()}catch(e){}PL.lock=null;$('#player').hidden=true;$('#player').innerHTML='';document.body.style.overflow='';
   if(location.hash!=='#today'&&location.hash!=='')location.hash='#today';else route()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();else if(!$('#player').hidden&&PL.run)closePlayer()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#tour').hidden){closeTour();return}if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();else if(!$('#player').hidden&&PL.run)closePlayer()}});
 route();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 </script>
