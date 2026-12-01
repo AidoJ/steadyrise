@@ -192,6 +192,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .tour-x svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
 .tour-card .walkrow{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
 .tour-dots{display:flex;gap:6px}
+.tour-card .linkbtn{justify-self:center;background:none;border:0;padding:6px;color:var(--muted);text-decoration:underline;font-size:15px}
 .tour-dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .tour-dots i.on{background:var(--accent);width:20px;border-radius:4px}
 body.touring .tabs{z-index:35}
@@ -821,8 +822,9 @@ function showIntro(){const o=$('#intro');o.hidden=false;
    <p class="tag">Get going. Get Boing.</p>
    <p class="meta" style="margin:0">A few minutes of easy exercise a day, at your level, matched to your energy. No gym, no gear, no pressure.</p>
    <button class="big" type="button" id="findboing">Find my boing</button></div>`;
-  $('#findboing').onclick=()=>{S.intro=1;save();o.hidden=true;o.innerHTML='';if(!tourSeen())showTour()}}
-/* Quick how-to-navigate guide: shown once after the intro, reopen from Plan. Stored in dismiss so it syncs. */
+  $('#findboing').onclick=()=>{S.intro=1;save();o.hidden=true;o.innerHTML='';if(!tourSeen()&&!tourClosed)showTour()}}
+/* Quick how-to-navigate guide: shown on every app open until Don't show this again (stored in dismiss so it syncs).
+   Close, Skip and Let's go only hide it for this visit. Reopen any time from Plan. */
 const TOUR=[
  {tab:'today',t:'Today',b:'Your session for the day. Tap how you feel first and the session adjusts to match, then hit Start.'},
  {tab:null,t:'During a session',b:'Pause, Back and Skip sit under the timer. Drag the slider along the bar to jump anywhere in the session.'},
@@ -830,22 +832,23 @@ const TOUR=[
  {tab:'progress',t:'Progress',b:'Points, badges and your energy chart. Save your progress to a free account here so it follows you to any device.'},
  {tab:'snacks',t:'Snacks',b:'Quick gluten-free snack ideas for a bit of extra energy.'}];
 const tourSeen=()=>!!(S.dismiss&&S.dismiss.tour);
-let tourI=0;
+let tourI=0,tourClosed=false;
 function showTour(i=0){tourI=i;const o=$('#tour'),st=TOUR[i],last=i===TOUR.length-1;o.hidden=false;document.body.classList.add('touring');
   document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('hl',!!st.tab&&a.id==='t-'+st.tab));
   o.innerHTML=`<div class="tour-card" role="dialog" aria-label="How to use Get Boing">
    <div class="tour-top"><span class="eyebrow">${i+1} of ${TOUR.length}</span><button type="button" class="tour-x" id="tourx" aria-label="Close guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
    <h2>${st.t}</h2><p class="meta" style="margin:0">${st.b}</p>
    <div class="tour-dots" aria-hidden="true">${TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
-   <div class="walkrow">${i?'<button type="button" class="ghostbtn" id="tourb">Back</button>':'<button type="button" class="ghostbtn" id="tours">Skip</button>'}<button type="button" class="big" id="tourn" style="font-size:18px">${last?"Let's go":'Next'}</button></div></div>`;
-  $('#tourx').onclick=closeTour;$('#tourn').onclick=()=>last?closeTour():showTour(i+1);
-  const bk=$('#tourb');if(bk)bk.onclick=()=>showTour(i-1);const sk=$('#tours');if(sk)sk.onclick=closeTour;$('#tourn').focus()}
-function closeTour(){S.dismiss=S.dismiss||{};S.dismiss.tour=1;save();const o=$('#tour');o.hidden=true;o.innerHTML='';document.body.classList.remove('touring');
+   <div class="walkrow">${i?'<button type="button" class="ghostbtn" id="tourb">Back</button>':'<button type="button" class="ghostbtn" id="tours">Skip</button>'}<button type="button" class="big" id="tourn" style="font-size:18px">${last?"Let's go":'Next'}</button></div>
+   ${tourSeen()?'':'<button type="button" class="linkbtn" id="tournever">Don\'t show this again</button>'}</div>`;
+  $('#tourx').onclick=()=>closeTour();const nv=$('#tournever');if(nv)nv.onclick=()=>closeTour(true);$('#tourn').onclick=()=>last?closeTour():showTour(i+1);
+  const bk=$('#tourb');if(bk)bk.onclick=()=>showTour(i-1);const sk=$('#tours');if(sk)sk.onclick=()=>closeTour();$('#tourn').focus()}
+function closeTour(never){tourClosed=true;if(never){S.dismiss=S.dismiss||{};S.dismiss.tour=1;save()}const o=$('#tour');o.hidden=true;o.innerHTML='';document.body.classList.remove('touring');
   document.querySelectorAll('.tabs a').forEach(a=>a.classList.remove('hl'))}
 function route(){const v=(location.hash||'#today').slice(1),view=['today','plan','progress','snacks'].includes(v)?v:'today';
   FIGS.length=0;$('#app').innerHTML=view==='today'?viewToday():view==='plan'?viewPlan():view==='snacks'?viewSnacks():viewProgress();
   ['today','plan','progress','snacks'].forEach(t=>{const a=$('#t-'+t);if(t===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  bind();bindAccount();if(!S.intro&&$('#intro').hidden)showIntro();else if(S.intro&&!tourSeen()&&$('#tour').hidden)showTour()}
+  bind();bindAccount();if(!S.intro&&$('#intro').hidden)showIntro();else if(S.intro&&!tourSeen()&&!tourClosed&&$('#tour').hidden)showTour()}
 function thumbs(root){root.querySelectorAll('[data-ex]').forEach(el=>new Fig(el,byN(+el.dataset.ex),true))}
 function bind(){thumbs($('#app'));
   $('#fresh')&&($('#fresh').onclick=()=>{S={done:{},example:false,level:S.level};pendingEnergy=null;save();route()});
