@@ -904,13 +904,17 @@ const vText=id=>id[0]==='N'?byN(+id.slice(1)).name.replace(/–/g,' ')+'.':(VL[i
 /* Recorded clips: voice/manifest.json lists the codes that have a file voice/<code>.mp3. Missing → phone voice. */
 let VCLIPS=new Set();fetch('/voice/manifest.json').then(r=>r.ok?r.json():[]).then(a=>{VCLIPS=new Set(a)}).catch(()=>{});
 let vAudio=null,vQueue=[];
-function playClips(ids){vQueue=ids.slice();const next=()=>{if(!vQueue.length){duck(false);vAudio=null;return}const id=vQueue.shift();vAudio=new Audio('/voice/'+id+'.mp3');vAudio.onended=next;vAudio.onerror=next;duck(true);vAudio.play().catch(next)};next()}
-function say(ids){if(!VO.on||!ids||!ids.length)return;hush(true);
-  if(ids.every(id=>VCLIPS.has(id))){playClips(ids);return}
-  if(!canSpeak())return;try{const u=new SpeechSynthesisUtterance(ids.map(vText).join(' '));
+/* Plays the lines in order: a recorded clip where one exists, the phone voice for the rest. */
+let vToken=0;
+function ttsPart(text,done){if(!canSpeak()){done();return}try{const u=new SpeechSynthesisUtterance(text);
   if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='en-AU';u.rate=1;u.pitch=1;u.volume=1;
-  u.onstart=()=>duck(true);u.onend=u.onerror=()=>duck(false);speechSynthesis.speak(u)}catch(e){}}
-function hush(keepDuck){vQueue=[];if(vAudio){try{vAudio.pause()}catch(e){}vAudio=null}if(canSpeak())try{speechSynthesis.cancel()}catch(e){}if(!keepDuck)duck(false)}
+  u.onend=u.onerror=done;speechSynthesis.speak(u)}catch(e){done()}}
+function say(ids){if(!VO.on||!ids||!ids.length)return;hush(true);const tok=++vToken;
+  /* group neighbouring lines with no clip into one phone-voice sentence so it sounds natural */
+  const parts=[];ids.forEach(id=>{if(VCLIPS.has(id))parts.push({clip:id});else{const t=vText(id);if(!t)return;const l=parts[parts.length-1];if(l&&l.text!==undefined)l.text+=' '+t;else parts.push({text:t})}});
+  duck(true);const next=()=>{if(tok!==vToken)return;if(!parts.length){duck(false);vAudio=null;return}const pt=parts.shift();
+    if(pt.clip){vAudio=new Audio('/voice/'+pt.clip+'.mp3');vAudio.onended=next;vAudio.onerror=next;vAudio.play().catch(next)}else ttsPart(pt.text,next)};next()}
+function hush(keepDuck){vQueue=[];vToken++;if(vAudio){try{vAudio.pause()}catch(e){}vAudio=null}if(canSpeak())try{speechSynthesis.cancel()}catch(e){}if(!keepDuck)duck(false)}
 function posKey(a,b){const t=posPhrase(a,b);return t?{floor:'P1',chair:'P2',wall:'P3',stairs:'P4',stand:'P5'}[b]:null}
 /* Which lines to play when a step starts. */
 function voiceFor(i){const tl=PL.tl,s=tl[i],id=s.id,N='N'+id,ex=byN(id);
