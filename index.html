@@ -645,13 +645,26 @@ function adaptEx(X,energy){if(energy!==1)return X.ex.slice();const out=[];
     const alt=ZONES[X.zones[j]].pool.find(([a,uw])=>uw===1&&!out.includes(a)&&!X.ex.includes(a));out.push(alt?alt[0]:id)});return out}
 const restFor=e=>e===1?20:e===2?15:10;
 function sessionEx(d,o={}){const X=SES[info(d).s];let ex=adaptEx(X,o.energy);if(o.short)ex=ex.slice(0,Math.ceil(ex.length/2));return ex}
-function timeline(d,o={}){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=sessionEx(d,o),rounds=wk.r,tl=[],WARM=X.warm,COOL=X.cool,br=restFor(o.energy);
+/* Where each exercise is done, so the voice can say "get down on the floor" and breaks can allow time to move. */
+const POS={1:'stand',2:'stand',3:'stand',4:'floor',5:'wall',6:'chair',7:'stand',8:'stand',9:'stand',10:'floor',11:'floor',12:'wall',13:'stand',14:'floor',15:'wall',16:'chair',17:'floor',18:'floor',19:'chair',20:'floor',
+ 21:'floor',22:'stand',23:'floor',24:'floor',25:'floor',26:'floor',27:'floor',28:'floor',29:'stand',30:'stand',31:'stand',32:'stand',33:'stand',34:'stairs',35:'stand',36:'wall',37:'floor',38:'floor',39:'stand',40:'stand',
+ 41:'floor',42:'stand',43:'floor',44:'stand',45:'stand',46:'floor',47:'wall',48:'stand',49:'stand',50:'floor'};
+const posOf=id=>POS[id]||'stand';
+const upright=p=>p==='stand'||p==='wall';
+/* A move needs extra time when you change level (up/down from the floor) or fetch a chair / go to the stairs. */
+const needsMove=(a,b)=>a!==b&&!(upright(a)&&upright(b));
+function posPhrase(a,b){if(a===b||(upright(a)&&b!=='wall'&&upright(b)))return '';
+  return {floor:'Get down on the floor.',chair:'Grab your chair.',wall:'Find a wall.',stairs:'Head to the bottom stair.',stand:'Stand up for this one.'}[b]||''}
+const PRANK={stand:0,wall:1,chair:2,stairs:2,floor:3};
+function timeline(d,o={}){const I=info(d),wk=WEEKS[I.w-1],X=SES[I.s],ex=sessionEx(d,o),rounds=wk.r,tl=[],WARM=X.warm,COOL=X.cool.slice().sort((a,b)=>PRANK[posOf(a)]-PRANK[posOf(b)]),br=restFor(o.energy);
   WARM.forEach((id,i)=>tl.push({id,kind:'warm',dur:30,label:`Warm-up · ${i+1} of 4`}));
+  if(needsMove(posOf(WARM[WARM.length-1]),posOf(ex[0])))tl.push({id:ex[0],kind:'rest',dur:15,label:'Get ready',from:posOf(WARM[WARM.length-1])});
   for(let r=1;r<=rounds;r++)ex.forEach((id,j)=>{const sided=byN(id).sided,lab=`Exercise ${j+1} of ${ex.length}`;
     tl.push({id,kind:'work',dur:wk.work,half:1,label:lab+(sided?' · Side 1':' · First 30 s')});
     tl.push({id,kind:'rest',dur:br,mid:1,label:sided?`${br}-second break · switch sides`:`${br}-second break`});
     tl.push({id,kind:'work',dur:wk.work,half:2,label:lab+(sided?' · Side 2':' · Second 30 s')});
-    const last=r===rounds&&j===ex.length-1,nxt=last?COOL[0]:(j<ex.length-1?ex[j+1]:ex[0]);tl.push({id:nxt,kind:'rest',dur:br,label:`${br}-second break`})});
+    const last=r===rounds&&j===ex.length-1,nxt=last?COOL[0]:(j<ex.length-1?ex[j+1]:ex[0]),mv=needsMove(posOf(id),posOf(nxt)),bd=br+(mv?5:0);
+    tl.push({id:nxt,kind:'rest',dur:bd,label:mv?`${bd}-second break · time to move`:`${bd}-second break`,from:posOf(id)})});
   COOL.forEach((id,i)=>tl.push({id,kind:'cool',dur:30,label:`Cool-down · ${i+1} of 2`}));return tl}
 const secs=(d,o)=>timeline(d,o).reduce((a,t)=>a+t.dur,0);
 const mins=d=>Math.round(secs(d)/60);
@@ -875,6 +888,32 @@ function openDay(d){const I=info(d),sh=$('#sheet');sh.hidden=false;
 function closeSheet(){$('#sheet').hidden=true;$('#sheet').innerHTML=''}
 addEventListener('hashchange',route);
 
+/* ---------- Voice coach (the phone's built-in speech) ---------- */
+const VO={on:(()=>{try{return localStorage.getItem('sr-voice')!=='0'}catch(e){return true}})(),voice:null,n:0};
+const canSpeak=()=>'speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
+function pickVoice(){if(!canSpeak())return;const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return;
+  const score=v=>(/en[-_]AU/i.test(v.lang)?40:/en[-_](GB|IE|NZ)/i.test(v.lang)?30:/en[-_]US/i.test(v.lang)?20:10)+(/natural|enhanced|premium|neural/i.test(v.name)?15:0)+(/google/i.test(v.name)?5:0)+(v.localService?2:0);
+  VO.voice=vs.sort((a,b)=>score(b)-score(a))[0]}
+if(canSpeak()){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+function duck(on){try{if(MU.master&&PL.ac){const t=PL.ac.currentTime;MU.master.gain.cancelScheduledValues(t);MU.master.gain.setTargetAtTime(on?.22:.7,t,.15)}}catch(e){}}
+function say(text){if(!VO.on||!canSpeak()||!text)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+  if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='en-AU';u.rate=1;u.pitch=1;u.volume=1;
+  u.onstart=()=>duck(true);u.onend=u.onerror=()=>duck(false);speechSynthesis.speak(u)}catch(e){}}
+function hush(){if(canSpeak())try{speechSynthesis.cancel()}catch(e){}duck(false)}
+const CHEERS=['Nice work.','Good, keep it steady.','Lovely. Keep going.','Breathe out on the effort.','You\'re doing great.'];
+/* What to say when a step starts. */
+function voiceFor(i){const tl=PL.tl,s=tl[i],ex=byN(s.id),name=ex.name.replace(/–/g,' ');
+  const works=tl.filter(t=>t.kind==='work'&&t.half===1),wIdx=works.indexOf(s);
+  if(s.kind==='warm')return i===0?`Let's go. Warm-up first: ${name}.`:`${name}.`;
+  if(s.kind==='cool')return tl[i-1]&&tl[i-1].kind==='cool'?`${name}. ${posPhrase(posOf(tl[i-1].id),posOf(s.id))}`:(tl[i-1]&&tl[i-1].kind==='rest'?'And breathe.':`${name}.`);
+  if(s.kind==='work')return s.half===1?`${name}. ${ex.cue}`:(ex.sided?'Other side. Go.':'Go again.');
+  if(s.mid)return ex.sided?'Rest. Then switch sides.':`Rest. Same again in ${s.dur}.`;
+  const nextTl=tl[i+1],from=s.from||'stand',move=posPhrase(from,posOf(s.id));
+  if(nextTl&&nextTl.kind==='cool')return `Great work. That's all the exercises. Cool-down time: ${name}. ${move}`;
+  const nIdx=works.indexOf(nextTl),total=works.length;let pre='';
+  if(nIdx===total-1)pre='Last exercise coming up. ';else if(nIdx===Math.floor(total/2))pre='Halfway there. ';else if(nIdx>0&&(VO.n++)%3===2)pre=CHEERS[VO.n%CHEERS.length]+' ';
+  if(s.label==='Get ready')pre='Warm-up done. ';
+  return `${pre}Next up, ${name}. ${move}`}
 /* ---------- Music (generated live with Web Audio) ---------- */
 const MU={on:(()=>{try{return localStorage.getItem('sr-music')!=='0'}catch(e){return true}})(),timer:null,master:null,next:0,step:0,noise:null};
 const BPM=100,EIGHTH=60/BPM/2;
@@ -915,18 +954,19 @@ function startPlayer(d){const o=curOpts();PL.o=o;PL.d=d;PL.tl=timeline(d,o);PL.i
    <div class="prog"><div class="segbar" id="pbar" style="height:10px">${PL.tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div><input type="range" class="seek" id="seek" min="0" max="${PL.total}" step="1" value="0" aria-label="Session position">
    <div class="ptimes"><span id="pe"></span><span id="pr"></span></div></div>
    <div class="ctrl"><button type="button" id="pb">Back</button><button type="button" class="main" id="pp">Pause</button><button type="button" id="pf">Skip</button></div>
-   <div class="toggles"><button type="button" class="small" id="mus" aria-pressed="${MU.on}">Music ${MU.on?'on':'off'}</button><button type="button" class="small" id="snd" aria-pressed="${PL.sound}">Beeps ${PL.sound?'on':'off'}</button></div></div>`;
+   <div class="toggles"><button type="button" class="small" id="mus" aria-pressed="${MU.on}">Music ${MU.on?'on':'off'}</button><button type="button" class="small" id="snd" aria-pressed="${PL.sound}">Beeps ${PL.sound?'on':'off'}</button>${canSpeak()?`<button type="button" class="small" id="vox" aria-pressed="${VO.on}">Voice ${VO.on?'on':'off'}</button>`:''}</div></div>`;
   PL.fig=new Fig($('#pst'),null);PL.fig.visible=true;
-  $('#end').onclick=closePlayer;$('#pp').onclick=()=>{PL.paused=!PL.paused;$('#pp').textContent=PL.paused?'Resume':'Pause';PL.last=performance.now()};
-  const sk=$('#seek');sk.oninput=()=>{PL.drag=true;seekTo(+sk.value)};sk.onchange=()=>{PL.drag=false;seekTo(+sk.value);PL.last=performance.now()};
+  $('#end').onclick=closePlayer;$('#pp').onclick=()=>{PL.paused=!PL.paused;$('#pp').textContent=PL.paused?'Resume':'Pause';PL.last=performance.now();if(PL.paused)say('Paused.');else say('And go.')};
+  const sk=$('#seek');sk.oninput=()=>{PL.drag=true;seekTo(+sk.value)};sk.onchange=()=>{PL.drag=false;seekTo(+sk.value);PL.last=performance.now();if(!PL.paused)say(voiceFor(PL.i))};
   $('#pf').onclick=()=>go(1);$('#pb').onclick=()=>{const s=PL.tl[PL.i];if(s.dur-PL.left>3)PL.left=s.dur;else go(-1)};
   $('#snd').onclick=e=>{PL.sound=!PL.sound;e.target.textContent='Beeps '+(PL.sound?'on':'off');e.target.setAttribute('aria-pressed',PL.sound)};
   $('#mus').onclick=e=>{MU.on=!MU.on;e.target.textContent='Music '+(MU.on?'on':'off');e.target.setAttribute('aria-pressed',MU.on);try{localStorage.setItem('sr-music',MU.on?'1':'0')}catch(_){}if(MU.on)musicStart();else musicStop()};
-  setStep();beep(660,.25);musicStart();PL.last=performance.now();requestAnimationFrame(tick)}
-function setStep(){const s=PL.tl[PL.i],ex=byN(s.id),p=$('#player');p.dataset.kind=s.kind;
+  const vx=$('#vox');if(vx)vx.onclick=e=>{VO.on=!VO.on;e.target.textContent='Voice '+(VO.on?'on':'off');e.target.setAttribute('aria-pressed',VO.on);try{localStorage.setItem('sr-voice',VO.on?'1':'0')}catch(_){}if(!VO.on)hush();else say(voiceFor(PL.i))};
+  VO.n=0;setStep();beep(660,.25);musicStart();PL.last=performance.now();requestAnimationFrame(tick)}
+function setStep(){const s=PL.tl[PL.i],ex=byN(s.id),p=$('#player');p.dataset.kind=s.kind;if(!PL.drag&&!PL.paused)say(voiceFor(PL.i));
   $('#pl').textContent=s.label;$('#pn').textContent=s.kind==='rest'?(s.mid?(ex.sided?'Other side: ':'Again: ')+ex.name:'Next: '+ex.name):ex.name;
   if(PL.fig.ex!==ex)PL.fig.setEx(ex);
-  $('#pq').innerHTML=s.kind==='rest'?(s.mid?`<b>Breathe</b>Shake it out. ${ex.sided?'Switch to the other side':'Same exercise again'} in ${s.dur} seconds.`:`<b>Get ready</b>${esc(ex.steps[0])}`):`<b>Focus</b>${esc(ex.cue)}<br><b style="margin-top:6px">${tipName(PL.o.energy)}</b>${esc(ex[tipKey(PL.o.energy)])}`+(ex.sided&&s.kind==='work'?`<br><b style="margin-top:6px">Side ${s.half}</b>${s.half===1?'Second side after the break.':'Now the other side.'}`:'')}
+  $('#pq').innerHTML=s.kind==='rest'?(s.mid?`<b>Breathe</b>Shake it out. ${ex.sided?'Switch to the other side':'Same exercise again'} in ${s.dur} seconds.`:`<b>Get ready</b>${posPhrase(s.from||'stand',posOf(s.id))?'<strong>'+posPhrase(s.from||'stand',posOf(s.id))+'</strong> ':''}${esc(ex.steps[0])}`):`<b>Focus</b>${esc(ex.cue)}<br><b style="margin-top:6px">${tipName(PL.o.energy)}</b>${esc(ex[tipKey(PL.o.energy)])}`+(ex.sided&&s.kind==='work'?`<br><b style="margin-top:6px">Side ${s.half}</b>${s.half===1?'Second side after the break.':'Now the other side.'}`:'')}
 function seekTo(t){let a=0;for(let k=0;k<PL.tl.length;k++){const d=PL.tl[k].dur;if(t<a+d||k===PL.tl.length-1){const ch=k!==PL.i;PL.i=k;PL.left=Math.max(.5,a+d-t);if(ch)setStep();return}a+=d}}
 function go(dir){const n=PL.i+dir;if(n<0)return;if(n>=PL.tl.length){finish();return}PL.i=n;PL.left=PL.tl[n].dur;setStep();beep(PL.tl[n].kind==='rest'?520:880,.25)}
 function tick(now){if(!PL.run)return;const dt=Math.min(.5,(now-PL.last)/1000);PL.last=now;
@@ -936,7 +976,7 @@ function tick(now){if(!PL.run)return;const dt=Math.min(.5,(now-PL.last)/1000);PL
   let el=0;for(let k=0;k<PL.i;k++)el+=PL.tl[k].dur;el+=PL.tl[PL.i].dur-PL.left;
   $('#pc').textContent=Math.max(0,Math.ceil(PL.left));if(!PL.drag)$('#seek').value=Math.floor(el);
   $('#pe').textContent=fmt(el)+' done';$('#pr').textContent=fmt(PL.total-el)+' left';requestAnimationFrame(tick)}
-function finish(){PL.run=false;musicStop();const before=BADGES.filter(b=>b.test(stats())).map(b=>b.id),p0=stats().pts;
+function finish(){PL.run=false;musicStop();say('Boing restored. Nice work. How\'s your energy now?');const before=BADGES.filter(b=>b.test(stats())).map(b=>b.id),p0=stats().pts;
   const wasNew=!S.done[PL.d];advance(PL.d);S.done[PL.d]=Object.assign(S.done[PL.d]||{},{eb:PL.before||(S.done[PL.d]&&S.done[PL.d].eb)||null,min:Math.round(PL.total/60)},PL.o.short?{short:true}:{});shortPick=false;
   if(S.example&&wasNew)S.example=S.example;save();pendingEnergy=null;beep(660,.2);setTimeout(()=>beep(990,.35),220);
   const render=()=>{const st=stats(),gained=st.pts-p0,nb=BADGES.filter(b=>b.test(st)&&!before.includes(b.id));
@@ -947,7 +987,7 @@ function finish(){PL.run=false;musicStop();const before=BADGES.filter(b=>b.test(
      <button class="big" type="button" id="cl">Back to today</button></div></div>`;
     document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{S.done[PL.d].ea=+b.dataset.a;save();render()});$('#cl').onclick=closePlayer};
   render()}
-function closePlayer(){PL.run=false;musicStop();const i=FIGS.indexOf(PL.fig);if(i>-1)FIGS.splice(i,1);PL.fig=null;
+function closePlayer(){PL.run=false;musicStop();hush();const i=FIGS.indexOf(PL.fig);if(i>-1)FIGS.splice(i,1);PL.fig=null;
   try{PL.lock&&PL.lock.release()}catch(e){}PL.lock=null;$('#player').hidden=true;$('#player').innerHTML='';document.body.style.overflow='';
   if(location.hash!=='#today'&&location.hash!=='')location.hash='#today';else route()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#tour').hidden){closeTour();return}if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();else if(!$('#player').hidden&&PL.run)closePlayer()}});

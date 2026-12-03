@@ -26,3 +26,6 @@ One-time setup in the Supabase dashboard:
 
 The project URL and publishable key are in `index.html` (`SB_URL`, `SB_KEY`). The publishable key is safe to ship; never put the secret/service-role key in the app.
 The Supabase library is self-hosted in `vendor/` so the app still loads offline.
+
+## Voice coach
+During a session the phone's built-in voice announces each exercise, the next move, side switches, position changes ("Get down on the floor", "Grab your chair"), halfway and last-exercise milestones, and the finish. Music dips while it speaks. Voice is on by default with an on/off switch in the player. Every exercise is tagged with where it's done (`POS` in `index.html`); breaks before a change of position get an extra 5 seconds. A recorded voice can replace it later by playing clips for the same lines `voiceFor()` produces.
