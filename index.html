@@ -183,6 +183,8 @@ h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.08;text-wrap:balanc
 .field:focus{outline:3px solid var(--accent);outline-offset:1px}
 .acct{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .nudge{gap:10px}
+.ownmus{display:grid;gap:8px;background:var(--sunk);border-radius:12px;padding:12px}
+.ownmus .ghostbtn{text-align:center;text-decoration:none;color:var(--ink)}
 .tour{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;align-items:end;justify-items:center;
   padding:16px max(16px,env(safe-area-inset-right,0px)) calc(92px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .tour-card{width:min(440px,100%);background:var(--surface);border-radius:20px;padding:18px;display:grid;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -896,26 +898,39 @@ function pickVoice(){if(!canSpeak())return;const vs=speechSynthesis.getVoices().
   VO.voice=vs.sort((a,b)=>score(b)-score(a))[0]}
 if(canSpeak()){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
 function duck(on){try{if(MU.master&&PL.ac){const t=PL.ac.currentTime;MU.master.gain.cancelScheduledValues(t);MU.master.gain.setTargetAtTime(on?.22:.7,t,.15)}}catch(e){}}
-function say(text){if(!VO.on||!canSpeak()||!text)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+const VL={"G01": "Right so, let's go. Warm-up first:", "G02": "Warm-up done. Grand job.", "G03": "Next up:", "G04": "Have a breather. Same again in a sec.", "G05": "Have a breather. Then switch sides.", "G06": "Go again.", "G06b": "And again! Don't be lazy now.", "G07": "Other side. Go.", "G07b": "Other side. Don't let it feel left out.", "G08": "Halfway there. Look at you.", "G09": "Last one coming up. Nearly there, ya legend.", "G10": "That's all the exercises done. Cool-down time:", "G11": "And breathe.", "G12": "Paused. Go on, put the kettle on.", "G13": "And we're back.", "G14": "Boing restored! How's the energy now?", "P1": "Get down on the floor. Graceful or not, nobody's watching.", "P2": "Grab your chair. A sturdy one, not the wheely one, ya eejit.", "P3": "Find a wall. Lean on it, it's used to it.", "P4": "Head to the bottom stair.", "P5": "Up you get. Use your hands, no shame in it.", "C1": "Grand job.", "C2": "Look at you go.", "C3": "Breathe out on the effort. Breathing's very important. Ask anyone.", "C4": "You're doing great. The couch is raging.", "C5": "Keep it steady. Sure it's not a race.", "C6": "Sweat is just your body clapping.", "C7": "Bloody legend.", "C8": "Still here? Fair play to ya.", "X1": "Knees up like you're stomping grapes. We'll have a bottle of red by the end of this.", "X2": "Big circles, like you're waving down a bus that's not stopping. Keep going.", "X3": "Bum back, like you're shutting the car door with your hands full of shopping.", "X4": "Round your back like a cross cat, then dip it like a happy cow. Mooing is optional.", "X5": "Swing that leg like a pendulum. Hold the wall, not your dignity.", "X6": "Sit back till your bum kisses the chair, then up again. No staying for a cup of tea.", "X7": "Sit back like there's a chair there. There isn't. Don't trust it.", "X8": "Step back and lower that back knee gently. It's not a proposal, calm yourself.", "X9": "Straight down like a lift. No wobbling into the coffee table.", "X10": "Hips up and squeeze your bum like you're holding in a fart at a funeral.", "X11": "One leg up, hips level. Same funeral, bigger fart.", "X12": "Sit on the invisible chair. Your thighs know it's a lie. Hold it anyway.", "X13": "Up on your toes, like you're having a nosy over the neighbour's fence.", "X14": "Kick it back like you're showing your ex the door.", "X15": "Push the wall away. It won't move. Feckin' do it anyway.", "X16": "Hands on the chair, body straight as a plank. Not a wet noodle.", "X17": "Knees down, chest down, push back up. The carpet's grand, don't look too close.", "X18": "Chest to the floor and push it away. Swearing under your breath is allowed.", "X19": "Lower your bum off the chair and press back up. Shoulders down, not up round your ears.", "X20": "Knees just off the floor. Shaking? Good. Shaking means it's working.", "X21": "Arms and legs up. You're flying. Well, hovering. Close enough.", "X22": "Walk your hands out to a plank and back. Like a worm, only better looking.", "X23": "Opposite arm and leg out, slowly. Like a beetle that's given up, but gracefully.", "X24": "Opposite arm and leg out. Balance a cup of tea on your back. Don't spill it.", "X25": "Straight as a board, hips up. Longest thirty seconds of your life. You're grand.", "X26": "Hips up off the floor and hold. Think about your dinner.", "X27": "Chin tucked like you're holding an orange under it. Don't eat the orange.", "X28": "Knees in, one at a time. Slow climb. It's more of a hill, really.", "X29": "Stand on one leg like a flamingo. A very dignified flamingo.", "X30": "Step out, arms up. Jumping jacks for people who'd like to keep their knees.", "X31": "Arms up as you breathe in, down as you breathe out. Ahh. Lovely stuff.", "X32": "Feet wide, toes out, sit down low. Channel your inner sumo wrestler. Nappy not required.", "X33": "Lift that leg out to the side. Like a dog at a lamppost, only classier.", "X34": "Up the stair, down the stair. Like going back for the thing you forgot. Again.", "X35": "Tip forward, back leg up, like a seesaw. A wobbly oul seesaw.", "X36": "Slide your arms up the wall. A snow angel, standing up, with no snow. Use your imagination.", "X37": "Tap the opposite shoulder, hips still. Pretend your Mammy's watching.", "X38": "Lower one heel, tap, and back up. Back stays down. The floor is your friend.", "X39": "Knee up, opposite elbow down. They meet in the middle. Very romantic.", "X40": "Jab, jab, jab. Picture the eejit who cut you off in traffic.", "X41": "Hips up and march. A little parade for your bum.", "X42": "Big step to the side and sit into it, like dodging someone you know at the shops.", "X43": "Face down, elbows bent, lift your chest. You're a lizard sunning itself.", "X44": "One foot right in front of the other. Like a sobriety test. You'll pass. Probably.", "X45": "Side to side like a speed skater. Well, a slow-speed skater. Skating to the fridge.", "X46": "Curl your knees in to your chest. Small and slow. No swinging, ya chancer.", "X47": "Grab your ankle, heel to bum. Hold the wall and look casual.", "X48": "Heel out, lean forward gently. That pull at the back of your leg is your hamstring complaining.", "X49": "Hands behind your back, chest up, shoulders down. Proud as a pigeon.", "X50": "Sit back on your heels, arms out, head down. Have a little lie down. You've earned it."};
+/* Spoken name per exercise (N1…N50), from the exercise list. */
+const vText=id=>id[0]==='N'?byN(+id.slice(1)).name.replace(/–/g,' ')+'.':(VL[id]||'');
+/* Recorded clips: voice/manifest.json lists the codes that have a file voice/<code>.mp3. Missing → phone voice. */
+let VCLIPS=new Set();fetch('/voice/manifest.json').then(r=>r.ok?r.json():[]).then(a=>{VCLIPS=new Set(a)}).catch(()=>{});
+let vAudio=null,vQueue=[];
+function playClips(ids){vQueue=ids.slice();const next=()=>{if(!vQueue.length){duck(false);vAudio=null;return}const id=vQueue.shift();vAudio=new Audio('/voice/'+id+'.mp3');vAudio.onended=next;vAudio.onerror=next;duck(true);vAudio.play().catch(next)};next()}
+function say(ids){if(!VO.on||!ids||!ids.length)return;hush(true);
+  if(ids.every(id=>VCLIPS.has(id))){playClips(ids);return}
+  if(!canSpeak())return;try{const u=new SpeechSynthesisUtterance(ids.map(vText).join(' '));
   if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='en-AU';u.rate=1;u.pitch=1;u.volume=1;
   u.onstart=()=>duck(true);u.onend=u.onerror=()=>duck(false);speechSynthesis.speak(u)}catch(e){}}
-function hush(){if(canSpeak())try{speechSynthesis.cancel()}catch(e){}duck(false)}
-const CHEERS=['Nice work.','Good, keep it steady.','Lovely. Keep going.','Breathe out on the effort.','You\'re doing great.'];
-/* What to say when a step starts. */
-function voiceFor(i){const tl=PL.tl,s=tl[i],ex=byN(s.id),name=ex.name.replace(/–/g,' ');
-  const works=tl.filter(t=>t.kind==='work'&&t.half===1),wIdx=works.indexOf(s);
-  if(s.kind==='warm')return i===0?`Let's go. Warm-up first: ${name}.`:`${name}.`;
-  if(s.kind==='cool')return tl[i-1]&&tl[i-1].kind==='cool'?`${name}. ${posPhrase(posOf(tl[i-1].id),posOf(s.id))}`:(tl[i-1]&&tl[i-1].kind==='rest'?'And breathe.':`${name}.`);
-  if(s.kind==='work')return s.half===1?`${name}. ${ex.cue}`:(ex.sided?'Other side. Go.':'Go again.');
-  if(s.mid)return ex.sided?'Rest. Then switch sides.':`Rest. Same again in ${s.dur}.`;
-  const nextTl=tl[i+1],from=s.from||'stand',move=posPhrase(from,posOf(s.id));
-  if(nextTl&&nextTl.kind==='cool')return `Great work. That's all the exercises. Cool-down time: ${name}. ${move}`;
-  const nIdx=works.indexOf(nextTl),total=works.length;let pre='';
-  if(nIdx===total-1)pre='Last exercise coming up. ';else if(nIdx===Math.floor(total/2))pre='Halfway there. ';else if(nIdx>0&&(VO.n++)%3===2)pre=CHEERS[VO.n%CHEERS.length]+' ';
-  if(s.label==='Get ready')pre='Warm-up done. ';
-  return `${pre}Next up, ${name}. ${move}`}
-/* ---------- Music (generated live with Web Audio) ---------- */
-const MU={on:(()=>{try{return localStorage.getItem('sr-music')!=='0'}catch(e){return true}})(),timer:null,master:null,next:0,step:0,noise:null};
+function hush(keepDuck){vQueue=[];if(vAudio){try{vAudio.pause()}catch(e){}vAudio=null}if(canSpeak())try{speechSynthesis.cancel()}catch(e){}if(!keepDuck)duck(false)}
+function posKey(a,b){const t=posPhrase(a,b);return t?{floor:'P1',chair:'P2',wall:'P3',stairs:'P4',stand:'P5'}[b]:null}
+/* Which lines to play when a step starts. */
+function voiceFor(i){const tl=PL.tl,s=tl[i],id=s.id,N='N'+id,ex=byN(id);
+  const works=tl.filter(t=>t.kind==='work'&&t.half===1),pk=(a,b)=>{const k=posKey(a,b);return k?[k]:[]};
+  if(s.kind==='warm')return i===0?['G01',N]:[N];
+  if(s.kind==='cool')return tl[i-1]&&tl[i-1].kind==='cool'?[N,...pk(posOf(tl[i-1].id),posOf(id))]:(tl[i-1]&&tl[i-1].kind==='rest'?['G11']:[N]);
+  if(s.kind==='work')return s.half===1?[N,'X'+id]:(ex.sided?[(VO.n++)%2?'G07b':'G07']:[(VO.n++)%3===2?'G06b':'G06']);
+  if(s.mid)return [ex.sided?'G05':'G04'];
+  const nextTl=tl[i+1],move=pk(s.from||'stand',posOf(id));
+  if(nextTl&&nextTl.kind==='cool')return ['G10',N,...move];
+  const nIdx=works.indexOf(nextTl),total=works.length;let pre=[];
+  if(s.label==='Get ready')pre=['G02'];else if(nIdx===total-1)pre=['G09'];else if(nIdx===Math.floor(total/2))pre=['G08'];else if(nIdx>0&&nIdx%3===0)pre=['C'+(1+(nIdx/3-1)%8)];
+  return [...pre,'G03',N,...move]}
+/* ---------- Music (generated live with Web Audio) ----------
+   Modes: built (Get Boing beat), own (user plays Spotify etc. in the background), off. */
+const SPOTIFY_PLAYLIST='';  // paste the Get Boing playlist link here when it exists
+const musLabel=()=>({built:'Music: Get Boing',own:'Music: My own',off:'Music: Off'})[MU.mode];
+/* Ask the browser to mix with other apps' audio instead of stopping it (Safari 17+; ignored elsewhere). */
+function setAudioSession(){try{if(navigator.audioSession)navigator.audioSession.type=MU.mode==='own'?'ambient':'auto'}catch(e){}}
+const MU={mode:(()=>{try{const m=localStorage.getItem('sr-musicmode');if(m)return m;return localStorage.getItem('sr-music')==='0'?'off':'built'}catch(e){return 'built'}})(),timer:null,master:null,next:0,step:0,noise:null};
 const BPM=100,EIGHTH=60/BPM/2;
 const CHORDS=[{b:65.41,p:[261.63,329.63,392.0]},{b:55.0,p:[220.0,261.63,329.63]},{b:87.31,p:[174.61,220.0,261.63]},{b:98.0,p:[196.0,246.94,293.66]}];
 function muVoice(type,f,t,dur,vol,attack=.005,filt=null){const ac=PL.ac,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
@@ -933,7 +948,7 @@ function muStep(step,t){const bar=Math.floor(step/8),pos=step%8,ch=CHORDS[bar%4]
   if(pos===2||pos===6)muNoise(t,.14,.09,1800);
   if(pos%2===1)muVoice('sawtooth',ch.b,t,EIGHTH*.9,.09,.005,420);
   if(pos===0||pos===3||pos===6){const f=ch.p[(pos/3+bar)%3]*2;muVoice('sine',f,t,.35,.05)}}
-function musicStart(){if(!MU.on||!PL.ac||MU.timer)return;const ac=PL.ac;
+function musicStart(){if(MU.mode!=='built'||!PL.ac||MU.timer)return;const ac=PL.ac;
   if(!MU.noise){const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;MU.noise=b}
   MU.master=ac.createGain();MU.master.gain.setValueAtTime(0,ac.currentTime);MU.master.gain.linearRampToValueAtTime(.7,ac.currentTime+1.5);MU.master.connect(ac.destination);
   MU.next=ac.currentTime+.1;MU.timer=setInterval(()=>{if(PL.paused){MU.next=Math.max(MU.next,ac.currentTime+.05);return}
@@ -944,7 +959,7 @@ function musicStop(){if(MU.timer){clearInterval(MU.timer);MU.timer=null}if(MU.ma
 const PL={tl:[],i:0,left:0,paused:false,last:0,run:false,d:1,fig:null,sound:true,ac:null,lock:null,before:null};
 function beep(f=880,d=.12,v=.18){if(!PL.sound||!PL.ac)return;try{const o=PL.ac.createOscillator(),g=PL.ac.createGain();o.frequency.value=f;
   g.gain.setValueAtTime(v,PL.ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,PL.ac.currentTime+d);o.connect(g).connect(PL.ac.destination);o.start();o.stop(PL.ac.currentTime+d)}catch(e){}}
-function startPlayer(d){const o=curOpts();PL.o=o;PL.d=d;PL.tl=timeline(d,o);PL.i=0;PL.left=PL.tl[0].dur;PL.paused=false;PL.run=true;PL.before=pendingEnergy;PL.total=PL.tl.reduce((a,t)=>a+t.dur,0);
+function startPlayer(d){setAudioSession();const o=curOpts();PL.o=o;PL.d=d;PL.tl=timeline(d,o);PL.i=0;PL.left=PL.tl[0].dur;PL.paused=false;PL.run=true;PL.before=pendingEnergy;PL.total=PL.tl.reduce((a,t)=>a+t.dur,0);
   try{PL.ac=PL.ac||new (window.AudioContext||window.webkitAudioContext)();PL.ac.resume&&PL.ac.resume()}catch(e){}
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>PL.lock=l).catch(()=>{})}catch(e){}
   const p=$('#player');p.hidden=false;document.body.style.overflow='hidden';const I=info(d);
@@ -954,13 +969,16 @@ function startPlayer(d){const o=curOpts();PL.o=o;PL.d=d;PL.tl=timeline(d,o);PL.i
    <div class="prog"><div class="segbar" id="pbar" style="height:10px">${PL.tl.map(t=>`<span class="s-${t.kind}" style="flex-grow:${t.dur}"></span>`).join('')}</div><input type="range" class="seek" id="seek" min="0" max="${PL.total}" step="1" value="0" aria-label="Session position">
    <div class="ptimes"><span id="pe"></span><span id="pr"></span></div></div>
    <div class="ctrl"><button type="button" id="pb">Back</button><button type="button" class="main" id="pp">Pause</button><button type="button" id="pf">Skip</button></div>
-   <div class="toggles"><button type="button" class="small" id="mus" aria-pressed="${MU.on}">Music ${MU.on?'on':'off'}</button><button type="button" class="small" id="snd" aria-pressed="${PL.sound}">Beeps ${PL.sound?'on':'off'}</button>${canSpeak()?`<button type="button" class="small" id="vox" aria-pressed="${VO.on}">Voice ${VO.on?'on':'off'}</button>`:''}</div></div>`;
+   <div class="toggles"><button type="button" class="small" id="mus">${musLabel()}</button><button type="button" class="small" id="snd" aria-pressed="${PL.sound}">Beeps ${PL.sound?'on':'off'}</button>${canSpeak()?`<button type="button" class="small" id="vox" aria-pressed="${VO.on}">Voice ${VO.on?'on':'off'}</button>`:''}</div>
+   <div class="ownmus" id="ownmus" ${MU.mode==='own'?'':'hidden'}><p class="meta" style="margin:0">Start your music in Spotify or any app, then come back here. The voice and beeps play over it.</p>
+    <div class="walkrow"><a class="ghostbtn" href="${SPOTIFY_PLAYLIST||'https://open.spotify.com/'}" target="_blank" rel="noopener">${SPOTIFY_PLAYLIST?'Get Boing playlist':'Open Spotify'}</a>${SPOTIFY_PLAYLIST?'<a class="ghostbtn" href="https://open.spotify.com/" target="_blank" rel="noopener">Open Spotify</a>':''}</div></div></div>`;
   PL.fig=new Fig($('#pst'),null);PL.fig.visible=true;
-  $('#end').onclick=closePlayer;$('#pp').onclick=()=>{PL.paused=!PL.paused;$('#pp').textContent=PL.paused?'Resume':'Pause';PL.last=performance.now();if(PL.paused)say('Paused.');else say('And go.')};
+  $('#end').onclick=closePlayer;$('#pp').onclick=()=>{PL.paused=!PL.paused;$('#pp').textContent=PL.paused?'Resume':'Pause';PL.last=performance.now();if(PL.paused)say(['G12']);else say(['G13'])};
   const sk=$('#seek');sk.oninput=()=>{PL.drag=true;seekTo(+sk.value)};sk.onchange=()=>{PL.drag=false;seekTo(+sk.value);PL.last=performance.now();if(!PL.paused)say(voiceFor(PL.i))};
   $('#pf').onclick=()=>go(1);$('#pb').onclick=()=>{const s=PL.tl[PL.i];if(s.dur-PL.left>3)PL.left=s.dur;else go(-1)};
   $('#snd').onclick=e=>{PL.sound=!PL.sound;e.target.textContent='Beeps '+(PL.sound?'on':'off');e.target.setAttribute('aria-pressed',PL.sound)};
-  $('#mus').onclick=e=>{MU.on=!MU.on;e.target.textContent='Music '+(MU.on?'on':'off');e.target.setAttribute('aria-pressed',MU.on);try{localStorage.setItem('sr-music',MU.on?'1':'0')}catch(_){}if(MU.on)musicStart();else musicStop()};
+  $('#mus').onclick=e=>{MU.mode={built:'own',own:'off',off:'built'}[MU.mode];e.target.textContent=musLabel();try{localStorage.setItem('sr-musicmode',MU.mode)}catch(_){}
+    setAudioSession();if(MU.mode==='built')musicStart();else musicStop();$('#ownmus').hidden=MU.mode!=='own'};
   const vx=$('#vox');if(vx)vx.onclick=e=>{VO.on=!VO.on;e.target.textContent='Voice '+(VO.on?'on':'off');e.target.setAttribute('aria-pressed',VO.on);try{localStorage.setItem('sr-voice',VO.on?'1':'0')}catch(_){}if(!VO.on)hush();else say(voiceFor(PL.i))};
   VO.n=0;setStep();beep(660,.25);musicStart();PL.last=performance.now();requestAnimationFrame(tick)}
 function setStep(){const s=PL.tl[PL.i],ex=byN(s.id),p=$('#player');p.dataset.kind=s.kind;if(!PL.drag&&!PL.paused)say(voiceFor(PL.i));
@@ -976,7 +994,7 @@ function tick(now){if(!PL.run)return;const dt=Math.min(.5,(now-PL.last)/1000);PL
   let el=0;for(let k=0;k<PL.i;k++)el+=PL.tl[k].dur;el+=PL.tl[PL.i].dur-PL.left;
   $('#pc').textContent=Math.max(0,Math.ceil(PL.left));if(!PL.drag)$('#seek').value=Math.floor(el);
   $('#pe').textContent=fmt(el)+' done';$('#pr').textContent=fmt(PL.total-el)+' left';requestAnimationFrame(tick)}
-function finish(){PL.run=false;musicStop();say('Boing restored. Nice work. How\'s your energy now?');const before=BADGES.filter(b=>b.test(stats())).map(b=>b.id),p0=stats().pts;
+function finish(){PL.run=false;musicStop();say(['G14']);const before=BADGES.filter(b=>b.test(stats())).map(b=>b.id),p0=stats().pts;
   const wasNew=!S.done[PL.d];advance(PL.d);S.done[PL.d]=Object.assign(S.done[PL.d]||{},{eb:PL.before||(S.done[PL.d]&&S.done[PL.d].eb)||null,min:Math.round(PL.total/60)},PL.o.short?{short:true}:{});shortPick=false;
   if(S.example&&wasNew)S.example=S.example;save();pendingEnergy=null;beep(660,.2);setTimeout(()=>beep(990,.35),220);
   const render=()=>{const st=stats(),gained=st.pts-p0,nb=BADGES.filter(b=>b.test(st)&&!before.includes(b.id));

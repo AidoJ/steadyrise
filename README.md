@@ -29,3 +29,9 @@ The Supabase library is self-hosted in `vendor/` so the app still loads offline.
 
 ## Voice coach
 During a session the phone's built-in voice announces each exercise, the next move, side switches, position changes ("Get down on the floor", "Grab your chair"), halfway and last-exercise milestones, and the finish. Music dips while it speaks. Voice is on by default with an on/off switch in the player. Every exercise is tagged with where it's done (`POS` in `index.html`); breaks before a change of position get an extra 5 seconds. A recorded voice can replace it later by playing clips for the same lines `voiceFor()` produces.
+
+### Recorded voice
+The recording script lives in the "Get Boing Voice Script" doc. Each line has a code (G01–G14 plus G06b/G07b, P1–P5, C1–C8, N1–N50 exercise names, X1–X50 exercise lines); the text is in `VL` in `index.html`. To use recordings, put each clip at `voice/<code>.mp3` and list the codes in `voice/manifest.json`. Any line without a clip falls back to the phone's voice.
+
+## Music modes
+The player's Music button cycles **Get Boing** (built-in beat) → **My own** (built-in music off; Open Spotify / playlist buttons; voice and beeps play over the person's own music) → **Off**. Set `SPOTIFY_PLAYLIST` in `index.html` to a playlist link to show a "Get Boing playlist" button.
