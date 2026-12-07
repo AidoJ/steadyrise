@@ -35,3 +35,14 @@ The recording script lives in the "Get Boing Voice Script" doc. Each line has a 
 
 ## Music modes
 The player's Music button cycles **Get Boing** (built-in beat) → **My own** (built-in music off; Open Spotify / playlist buttons; voice and beeps play over the person's own music) → **Off**. Set `SPOTIFY_PLAYLIST` in `index.html` to a playlist link to show a "Get Boing playlist" button.
+
+## Editing and building
+
+The app's source is `src/index.html`. The root `index.html` is generated from it so the app also runs on older browsers, such as 2018 smart TVs (Chromium 56):
+
+```
+npm install      # once
+npm run build    # writes index.html from src/index.html
+```
+
+Edit `src/index.html`, run the build, then commit both files.
